@@ -17,10 +17,10 @@ struct StatusBarView: View {
             }
             if workspace.errorCount > 0 {
                 Label("\(workspace.errorCount)", systemImage: "xmark.circle.fill")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color(nsColor: AppTheme.errorNS))
             } else if !workspace.diagnostics.isEmpty {
                 Label("\(workspace.diagnostics.count)", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(Color(nsColor: AppTheme.warningNS))
             }
             if workspace.isDirty {
                 Circle()
@@ -43,6 +43,6 @@ struct StatusBarView: View {
         }
         .font(.system(size: 11, design: .monospaced))
         .padding(.horizontal, 10)
-        .background(.bar)
+        .background(GlassBackground()) // 液态玻璃状态栏
     }
 }

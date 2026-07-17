@@ -56,7 +56,7 @@ struct NavigatorView: View {
                 }
             }
         }
-        .background(.ultraThinMaterial)
+        .background(GlassBackground()) // 液态玻璃（macOS 26+，低版本回退混色材质）
     }
 
     /// 选中变化时打开可编辑的文本文件（目录与不可编辑类型忽略）。

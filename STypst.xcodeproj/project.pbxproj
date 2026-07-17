@@ -8,12 +8,14 @@
 
 /* Begin PBXBuildFile section */
 		03A135038F849E9E9B0C68F3 /* EditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D467C30B85D77C3BBC8BBB /* EditorView.swift */; };
+		070D65788F6EE863E3B96520 /* PackageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031D27376730913B74FC70E1 /* PackageService.swift */; };
 		08CB368E851E271A8DC47CC7 /* NavigatorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 298900421D4C61619F2B175D /* NavigatorView.swift */; };
 		0A5D6EEEC36218DB6E21821B /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = FE8BC0FACA68945DA89DF6EC /* Localizable.strings */; };
 		0CD3754A17111B8C8067461E /* MarkdownPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4976A5DBD1AA7A32D0A492B1 /* MarkdownPreviewView.swift */; };
 		0ED259C94FCC6E597C5E70BF /* FileTreeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B091EBBD1E370533DE24687C /* FileTreeModel.swift */; };
 		16FBE0525E6C6F71C714EC66 /* CodeEditSourceEditor in Frameworks */ = {isa = PBXBuildFile; productRef = CDCB64DA4787001EDA4D22B3 /* CodeEditSourceEditor */; };
 		182D451A92441FF7DB4650A3 /* MarkdownRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B1C94D72A52F78D9270A157 /* MarkdownRenderer.swift */; };
+		26FAAB1233695E1D7704AA07 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66B9658905229B0DA5AFDC03 /* AppTheme.swift */; };
 		27C76069D93A73D1BF42AC62 /* TypstCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76B96D437D9AF99751A28AEB /* TypstCore.swift */; };
 		3BEB8266188E6DBCD89D38D8 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9CDFE7CFA7EEF0784BC55BF /* MainWindowView.swift */; };
 		3CFC07DE674C3034416C14B3 /* StatusBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8191477F7956E82302B39B35 /* StatusBarView.swift */; };
@@ -34,6 +36,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		031D27376730913B74FC70E1 /* PackageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackageService.swift; sourceTree = "<group>"; };
 		062890A30D51AF3F3F77A476 /* TypstCoreBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TypstCoreBridge.h; sourceTree = "<group>"; };
 		0CDBCD197E8DDC6F14B7D567 /* STypstApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = STypstApp.swift; sourceTree = "<group>"; };
 		298900421D4C61619F2B175D /* NavigatorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigatorView.swift; sourceTree = "<group>"; };
@@ -43,6 +46,7 @@
 		4E101F5E9A4ACD4C5298FD07 /* GitPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitPanelView.swift; sourceTree = "<group>"; };
 		57D467C30B85D77C3BBC8BBB /* EditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
 		63A6BA85E98EB0D77127CE3C /* TypstPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypstPreviewView.swift; sourceTree = "<group>"; };
+		66B9658905229B0DA5AFDC03 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
 		76B96D437D9AF99751A28AEB /* TypstCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypstCore.swift; sourceTree = "<group>"; };
 		78E6B30140121E77B856FCA8 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		7B1C94D72A52F78D9270A157 /* MarkdownRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownRenderer.swift; sourceTree = "<group>"; };
@@ -101,6 +105,7 @@
 		6DB505026D0535738C6B9D62 /* TypstCore */ = {
 			isa = PBXGroup;
 			children = (
+				031D27376730913B74FC70E1 /* PackageService.swift */,
 				76B96D437D9AF99751A28AEB /* TypstCore.swift */,
 				062890A30D51AF3F3F77A476 /* TypstCoreBridge.h */,
 			);
@@ -164,6 +169,7 @@
 		E02D439DD9B0F28C880B1C2F /* App */ = {
 			isa = PBXGroup;
 			children = (
+				66B9658905229B0DA5AFDC03 /* AppTheme.swift */,
 				F9CDFE7CFA7EEF0784BC55BF /* MainWindowView.swift */,
 				B2EAC7B9106BECD53489B3C3 /* SettingsView.swift */,
 				0CDBCD197E8DDC6F14B7D567 /* STypstApp.swift */,
@@ -261,6 +267,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				26FAAB1233695E1D7704AA07 /* AppTheme.swift in Sources */,
 				CF303F1DE229EC5C430CDBBA /* EditorBridge.swift in Sources */,
 				03A135038F849E9E9B0C68F3 /* EditorView.swift in Sources */,
 				0ED259C94FCC6E597C5E70BF /* FileTreeModel.swift in Sources */,
@@ -270,6 +277,7 @@
 				0CD3754A17111B8C8067461E /* MarkdownPreviewView.swift in Sources */,
 				182D451A92441FF7DB4650A3 /* MarkdownRenderer.swift in Sources */,
 				08CB368E851E271A8DC47CC7 /* NavigatorView.swift in Sources */,
+				070D65788F6EE863E3B96520 /* PackageService.swift in Sources */,
 				64270B97E7D0101BDB63DF1B /* PreviewView.swift in Sources */,
 				D0F137F86F9A4B57E9BA8C22 /* STypstApp.swift in Sources */,
 				E3CE0772E2427F9D65A147BF /* SettingsView.swift in Sources */,

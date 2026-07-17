@@ -46,7 +46,7 @@ struct EditorView: View {
         }
     }
 
-    /// Semantic-color theme that follows system light/dark automatically.
+    /// 「加州海岸」编辑器主题：浅色白底 / 深色 #1E1E1E，语法色取 Apple system 色板。
     ///
     /// All colors are resolved into the sRGB color space on access: CodeEditSourceEditor's
     /// `MinimapView.setTheme` calls `-[NSColor brightnessComponent]`, which throws on
@@ -57,22 +57,22 @@ struct EditorView: View {
             color.usingColorSpace(.sRGB) ?? color
         }
         return EditorTheme(
-            text: .init(color: rgb(.textColor)),
-            insertionPoint: rgb(.textColor),
-            invisibles: .init(color: rgb(.tertiaryLabelColor)),
-            background: rgb(.textBackgroundColor),
-            lineHighlight: rgb(.quaternaryLabelColor),
-            selection: rgb(.selectedTextBackgroundColor).withAlphaComponent(0.35),
-            keywords: .init(color: rgb(.systemPurple)),
-            commands: .init(color: rgb(.systemBlue)),
-            types: .init(color: rgb(.systemTeal)),
-            attributes: .init(color: rgb(.systemOrange)),
-            variables: .init(color: rgb(.systemBlue)),
-            values: .init(color: rgb(.systemPink)),
-            numbers: .init(color: rgb(.systemIndigo)),
-            strings: .init(color: rgb(.systemRed)),
-            characters: .init(color: rgb(.systemRed)),
-            comments: .init(color: rgb(.systemGreen), italic: true)
+            text: .init(color: rgb(AppTheme.textNS)),
+            insertionPoint: rgb(AppTheme.accentNS), // 主题特色：强调色光标
+            invisibles: .init(color: rgb(AppTheme.invisiblesNS)),
+            background: rgb(AppTheme.backgroundNS),
+            lineHighlight: rgb(AppTheme.lineHighlightNS),
+            selection: rgb(AppTheme.selectionNS),
+            keywords: .init(color: rgb(AppTheme.keywordNS)),
+            commands: .init(color: rgb(AppTheme.commandNS)),
+            types: .init(color: rgb(AppTheme.typeNS)),
+            attributes: .init(color: rgb(AppTheme.attributeNS)),
+            variables: .init(color: rgb(AppTheme.textNS)),
+            values: .init(color: rgb(AppTheme.valueNS)),
+            numbers: .init(color: rgb(AppTheme.numberNS)),
+            strings: .init(color: rgb(AppTheme.stringNS)),
+            characters: .init(color: rgb(AppTheme.stringNS)),
+            comments: .init(color: rgb(AppTheme.mutedTextNS), italic: true)
         )
     }
 }

@@ -10,6 +10,8 @@ struct STypstApp: App {
             MainWindowView()
                 .environmentObject(workspace)
                 .frame(minWidth: 800, minHeight: 520)
+                // 加州海岸：系统蓝强调色
+                .tint(AppTheme.accent)
         }
         .windowStyle(.hiddenTitleBar)
         .windowToolbarStyle(.unified)

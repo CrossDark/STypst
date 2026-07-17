@@ -16,3 +16,5 @@ Vendor/
 
 # 日志
 cargo-build.log
+build-release.log
+build.log

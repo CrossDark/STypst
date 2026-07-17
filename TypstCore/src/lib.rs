@@ -71,10 +71,20 @@ struct StypstWorld {
     /// 为 Some 时，`#import "other.typ"`、`#image("x.png")` 等相对路径从磁盘读取；
     /// 路径被限制在根目录内（`VirtualPath::resolve` 负责沙箱化）。
     root: Option<std::path::PathBuf>,
+    /// Typst 包缓存目录（如 ~/Library/Application Support/STypst/packages）。
+    /// 布局：<dir>/<namespace>/<name>/<version>/（与 typst-cli 相同）。
+    /// 为 Some 时，`#import "@preview/pkg:0.1.0"` 从缓存读取；未缓存的包由
+    /// Swift 侧在编译前下载补齐。
+    packages_dir: Option<std::path::PathBuf>,
 }
 
 impl StypstWorld {
-    fn new(text: String, root: Option<std::path::PathBuf>, main: Option<std::path::PathBuf>) -> Self {
+    fn new(
+        text: String,
+        root: Option<std::path::PathBuf>,
+        main: Option<std::path::PathBuf>,
+        packages_dir: Option<std::path::PathBuf>,
+    ) -> Self {
         let library = LazyHash::new(
             Library::builder()
                 .with_features([Feature::Html].into_iter().collect::<Features>())
@@ -90,6 +100,7 @@ impl StypstWorld {
             main_id,
             source,
             root,
+            packages_dir,
         }
     }
 
@@ -110,10 +121,19 @@ impl StypstWorld {
         VirtualPath::new("/main.typ")
     }
 
-    /// 将 FileId 解析为根目录内的真实路径；包路径（@preview/...）与越界路径返回 None。
+    /// 将 FileId 解析为磁盘路径。
+    /// - 包路径（`@preview/pkg:0.1.0`）映射到包缓存目录
+    ///   `<packages>/<namespace>/<name>/<version>/`；
+    /// - 相对路径经 `VirtualPath::resolve` 沙箱化限制在 root 内。
     fn resolve(&self, id: FileId) -> Option<std::path::PathBuf> {
-        if id.package().is_some() {
-            return None; // 无包注册表：@preview 包暂不支持
+        if let Some(spec) = id.package() {
+            let dir = self.packages_dir.as_ref()?;
+            return Some(
+                dir.join(spec.namespace.as_str())
+                    .join(spec.name.as_str())
+                    .join(spec.version.to_string())
+                    .join(id.vpath().as_rootless_path()),
+            );
         }
         let root = self.root.as_ref()?;
         id.vpath().resolve(root)
@@ -203,8 +223,9 @@ fn compile_source(
     text: String,
     root: Option<std::path::PathBuf>,
     main: Option<std::path::PathBuf>,
+    packages_dir: Option<std::path::PathBuf>,
 ) -> (Option<String>, Vec<Diagnostic>) {
-    let world = StypstWorld::new(text, root, main);
+    let world = StypstWorld::new(text, root, main, packages_dir);
     let warned = typst::compile::<HtmlDocument>(&world);
 
     let mut diags: Vec<Diagnostic> = warned
@@ -276,6 +297,11 @@ fn error_json(message: &str) -> String {
 /// (including `../`) resolve against the file's real directory; otherwise the
 /// main file is treated as `/main.typ` at the virtual root.
 ///
+/// `packages_utf8` is an optional UTF-8 directory path (may be NULL): a local
+/// Typst package cache laid out as `<dir>/<namespace>/<name>/<version>/`
+/// (same as typst-cli). When given, `@preview` package imports resolve from
+/// it; the caller downloads missing packages before compiling.
+///
 /// The returned pointer must be freed with `stypst_free_string`.
 /// Returns NULL only if the JSON itself cannot be represented as a CString
 /// (should not happen, serde_json escapes control characters).
@@ -284,6 +310,7 @@ pub extern "C" fn stypst_compile_html(
     source_utf8: *const c_char,
     root_utf8: *const c_char,
     main_utf8: *const c_char,
+    packages_utf8: *const c_char,
 ) -> *mut c_char {
     fn opt_path(p: *const c_char) -> Option<std::path::PathBuf> {
         if p.is_null() {
@@ -303,7 +330,12 @@ pub extern "C" fn stypst_compile_html(
             Ok(s) => s.to_owned(),
             Err(_) => return error_json("source is not valid UTF-8"),
         };
-        let (html, diags) = compile_source(text, opt_path(root_utf8), opt_path(main_utf8));
+        let (html, diags) = compile_source(
+            text,
+            opt_path(root_utf8),
+            opt_path(main_utf8),
+            opt_path(packages_utf8),
+        );
         build_json(html, &diags)
     }));
 
@@ -336,20 +368,31 @@ mod tests {
     use std::ffi::CString;
 
     fn compile(src: &str) -> String {
-        compile_full(src, None, None)
+        compile_pkgs(src, None, None, None)
     }
 
     fn compile_with_root(src: &str, root: Option<&str>) -> String {
-        compile_full(src, root, None)
+        compile_pkgs(src, root, None, None)
     }
 
     fn compile_full(src: &str, root: Option<&str>, main: Option<&str>) -> String {
+        compile_pkgs(src, root, main, None)
+    }
+
+    fn compile_pkgs(
+        src: &str,
+        root: Option<&str>,
+        main: Option<&str>,
+        packages: Option<&str>,
+    ) -> String {
         let c = CString::new(src).unwrap();
         let root_c = root.map(|r| CString::new(r).unwrap());
         let root_ptr = root_c.as_ref().map_or(ptr::null(), |r| r.as_ptr());
         let main_c = main.map(|m| CString::new(m).unwrap());
         let main_ptr = main_c.as_ref().map_or(ptr::null(), |m| m.as_ptr());
-        let ptr = stypst_compile_html(c.as_ptr(), root_ptr, main_ptr);
+        let pkgs_c = packages.map(|p| CString::new(p).unwrap());
+        let pkgs_ptr = pkgs_c.as_ref().map_or(ptr::null(), |p| p.as_ptr());
+        let ptr = stypst_compile_html(c.as_ptr(), root_ptr, main_ptr, pkgs_ptr);
         assert!(!ptr.is_null());
         let out = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned();
         unsafe { stypst_free_string(ptr) };
@@ -455,5 +498,43 @@ mod tests {
         assert!(html.contains("来自common目录"), "parent import missing: {html}");
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn preview_package_resolves_from_cache() {
+        // 构造假包 preview/testpkg/0.1.0（typst.toml + lib.typ），验证 @preview 导入。
+        let pkgs = std::env::temp_dir().join(format!("stypst-test-pkgs-{}", std::process::id()));
+        let pkg = pkgs.join("preview/testpkg/0.1.0");
+        std::fs::create_dir_all(&pkg).unwrap();
+        std::fs::write(
+            pkg.join("typst.toml"),
+            "[package]\nname = \"testpkg\"\nversion = \"0.1.0\"\nentrypoint = \"lib.typ\"\n",
+        )
+        .unwrap();
+        std::fs::write(pkg.join("lib.typ"), "#let shout(x) = [*包内容：#x*]").unwrap();
+
+        let src = "#import \"@preview/testpkg:0.1.0\": shout\n\n#shout[你好]";
+        let json = compile_pkgs(src, None, None, Some(pkgs.to_str().unwrap()));
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let html = v["html"].as_str().expect("package import should compile: {json}");
+        assert!(html.contains("包内容"), "package content missing: {html}");
+
+        std::fs::remove_dir_all(&pkgs).ok();
+    }
+
+    #[test]
+    fn missing_package_reports_diagnostic() {
+        // 未缓存的包：必须报错而不是静默成功。
+        let pkgs = std::env::temp_dir().join(format!("stypst-test-pkgs-miss-{}", std::process::id()));
+        std::fs::create_dir_all(&pkgs).unwrap();
+        let src = "#import \"@preview/no-such-pkg:9.9.9\": x\n\nx";
+        let json = compile_pkgs(src, None, None, Some(pkgs.to_str().unwrap()));
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let diags = v["diagnostics"].as_array().unwrap();
+        assert!(
+            diags.iter().any(|d| d["severity"] == "error"),
+            "missing package should be diagnosed: {json}"
+        );
+        std::fs::remove_dir_all(&pkgs).ok();
     }
 }

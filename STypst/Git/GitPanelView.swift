@@ -105,7 +105,7 @@ struct GitPanelView: View {
                 .padding(8)
             }
         }
-        .background(.ultraThinMaterial)
+        .background(GlassBackground()) // 液态玻璃（macOS 26+，低版本回退混色材质）
     }
 
     private func statusColor(_ status: String) -> Color {

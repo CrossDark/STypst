@@ -19,20 +19,25 @@ enum TypstCore {
     ///   传入后 `#import`、图片等相对路径资源从磁盘读取（沙箱限制在根目录内）。
     /// - Parameter main: 可选的被编辑文件绝对路径。位于 root 内时，
     ///   相对 import（含 `../`）按文件真实所在目录解析。
-    static func compileHTML(_ source: String, root: String? = nil, main: String? = nil) -> CompileResult {
+    /// - Parameter packages: 可选的 Typst 包缓存目录
+    ///   （`<dir>/<namespace>/<name>/<version>/`），用于解析 `@preview` 包导入。
+    static func compileHTML(
+        _ source: String,
+        root: String? = nil,
+        main: String? = nil,
+        packages: String? = nil
+    ) -> CompileResult {
         let raw: UnsafeMutablePointer<CChar>? = source.withCString { sourcePtr in
-            func call(_ rootPtr: UnsafePointer<CChar>?, _ mainPtr: UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>? {
-                stypst_compile_html(sourcePtr, rootPtr, mainPtr)
+            func withOpt<T>(_ s: String?, _ body: (UnsafePointer<CChar>?) -> T) -> T {
+                guard let s else { return body(nil) }
+                return s.withCString { body($0) }
             }
-            switch (root, main) {
-            case let (r?, m?):
-                return r.withCString { rp in m.withCString { mp in call(rp, mp) } }
-            case let (r?, nil):
-                return r.withCString { call($0, nil) }
-            case let (nil, m?):
-                return m.withCString { call(nil, $0) }
-            case (nil, nil):
-                return call(nil, nil)
+            return withOpt(root) { rp in
+                withOpt(main) { mp in
+                    withOpt(packages) { pp in
+                        stypst_compile_html(sourcePtr, rp, mp, pp)
+                    }
+                }
             }
         }
         guard let raw else {

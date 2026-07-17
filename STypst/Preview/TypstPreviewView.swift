@@ -74,9 +74,20 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
         let root = workspace?.folderURL?.path ?? workspace?.fileURL?.deletingLastPathComponent().path
         // 被编辑文件的真实路径：相对 import（含 ../）按文件真实所在目录解析。
         let main = workspace?.fileURL?.path
+        // @preview 包缓存目录（首次引用时由 PackageService 下载补齐）。
+        let packagesDir = PackageService.cacheRoot.path
 
         Task.detached(priority: .userInitiated) { [weak self] in
-            let result = TypstCore.compileHTML(text, root: root, main: main)
+            // 编译前确保源码引用的 @preview 包已缓存（首次触发下载）。
+            let refs = PackageService.referencedPackages(in: text)
+            let failures = await PackageService.ensureCached(packages: refs)
+            var result = TypstCore.compileHTML(text, root: root, main: main, packages: packagesDir)
+            for (ref, error) in failures {
+                result.diagnostics.append(TypstDiagnostic(
+                    line: 0, column: 0, severity: "error",
+                    message: "包下载失败 \(ref.displayName)：\(error)"
+                ))
+            }
             await MainActor.run { [weak self] in
                 guard let self, self.generation == gen else { return }
                 self.apply(result: result)
@@ -194,22 +205,26 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
 
     /// Paper-style preview: centered white sheet; dark chrome in dark mode
     /// (the sheet itself stays white, like a PDF viewer).
+    /// 配色取自加州海岸主题：浅色台面粉白 #F5F5F7、深色台面 #1E1E1E、链接系统蓝。
     private static let styleTag = """
     <style>
       :root { color-scheme: light dark; }
       html, body { margin: 0; padding: 0; }
       body {
-        background: #e9e9ec;
+        background: #f5f5f7;
         font-family: "Libertinus Serif", "New York", Georgia, serif;
         font-size: 15px;
         line-height: 1.55;
       }
+      a { color: #007AFF; text-decoration: none; }
+      a:hover { text-decoration: underline; }
       body > * { max-width: 780px; margin-left: auto; margin-right: auto; }
       body {
         padding: 32px 24px 64px;
       }
       @media (prefers-color-scheme: dark) {
-        body { background: #1c1c1e; }
+        body { background: #1e1e1e; }
+        a { color: #0A84FF; }
       }
       body {
         background-clip: padding-box;

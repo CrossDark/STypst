@@ -36,6 +36,7 @@ struct MainWindowView: View {
         .onChange(of: syncScrollEnabled) { _, newValue in
             workspace.syncScroll.isEnabled = newValue
         }
+        .background(WindowBackgroundAccessor()) // 加州海岸窗口底色（浅白/深 #1E1E1E）
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 if !workspace.isSingleFileMode {
