@@ -1,0 +1,530 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		03A135038F849E9E9B0C68F3 /* EditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D467C30B85D77C3BBC8BBB /* EditorView.swift */; };
+		08CB368E851E271A8DC47CC7 /* NavigatorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 298900421D4C61619F2B175D /* NavigatorView.swift */; };
+		0CD3754A17111B8C8067461E /* MarkdownPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4976A5DBD1AA7A32D0A492B1 /* MarkdownPreviewView.swift */; };
+		0ED259C94FCC6E597C5E70BF /* FileTreeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B091EBBD1E370533DE24687C /* FileTreeModel.swift */; };
+		16FBE0525E6C6F71C714EC66 /* CodeEditSourceEditor in Frameworks */ = {isa = PBXBuildFile; productRef = CDCB64DA4787001EDA4D22B3 /* CodeEditSourceEditor */; };
+		182D451A92441FF7DB4650A3 /* MarkdownRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B1C94D72A52F78D9270A157 /* MarkdownRenderer.swift */; };
+		27C76069D93A73D1BF42AC62 /* TypstCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76B96D437D9AF99751A28AEB /* TypstCore.swift */; };
+		3BEB8266188E6DBCD89D38D8 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9CDFE7CFA7EEF0784BC55BF /* MainWindowView.swift */; };
+		3CFC07DE674C3034416C14B3 /* StatusBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8191477F7956E82302B39B35 /* StatusBarView.swift */; };
+		45AE3C104802036F23A66857 /* WorkspaceState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD4BF64D40B27670D97731EE /* WorkspaceState.swift */; };
+		570D7CCDA2E04D7E8FED2B73 /* CodeEditLanguages in Frameworks */ = {isa = PBXBuildFile; productRef = B682B12C94AC3E7C4125B687 /* CodeEditLanguages */; };
+		5DC809E5002DB3A65D81EA8A /* GitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10F3DC74C020B6B106555CB /* GitService.swift */; };
+		5E418BAFFAF647B8C3480A6F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2EA7837E231879CA92294D86 /* Assets.xcassets */; };
+		64270B97E7D0101BDB63DF1B /* PreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4127CE04E9CECEE7B1D0A1BD /* PreviewView.swift */; };
+		8E4A04F0F77EB2B916616893 /* SyncScrollCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC1E331324E5725F73555154 /* SyncScrollCoordinator.swift */; };
+		92A4F34D479DC49637C6FD02 /* webview in Resources */ = {isa = PBXBuildFile; fileRef = E1E061896D427C85ED509E00 /* webview */; };
+		BF28AF7536B7C61F9C5B5209 /* TypstPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63A6BA85E98EB0D77127CE3C /* TypstPreviewView.swift */; };
+		C7482DEA0122206C3B9F1845 /* Markdown in Frameworks */ = {isa = PBXBuildFile; productRef = 79B2B15E915A465F690F720D /* Markdown */; };
+		CF303F1DE229EC5C430CDBBA /* EditorBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 877E2C019EA13306297CC3DA /* EditorBridge.swift */; };
+		D0F137F86F9A4B57E9BA8C22 /* STypstApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CDBCD197E8DDC6F14B7D567 /* STypstApp.swift */; };
+		F43640149A3595B93C8F4D37 /* CodeEditTextView in Frameworks */ = {isa = PBXBuildFile; productRef = 2D51C780292B931BB6230BAE /* CodeEditTextView */; };
+		F7C00E366AEFAA02FF729B70 /* GitPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E101F5E9A4ACD4C5298FD07 /* GitPanelView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		062890A30D51AF3F3F77A476 /* TypstCoreBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TypstCoreBridge.h; sourceTree = "<group>"; };
+		0CDBCD197E8DDC6F14B7D567 /* STypstApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = STypstApp.swift; sourceTree = "<group>"; };
+		298900421D4C61619F2B175D /* NavigatorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigatorView.swift; sourceTree = "<group>"; };
+		2EA7837E231879CA92294D86 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		4127CE04E9CECEE7B1D0A1BD /* PreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewView.swift; sourceTree = "<group>"; };
+		4976A5DBD1AA7A32D0A492B1 /* MarkdownPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownPreviewView.swift; sourceTree = "<group>"; };
+		4E101F5E9A4ACD4C5298FD07 /* GitPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitPanelView.swift; sourceTree = "<group>"; };
+		57D467C30B85D77C3BBC8BBB /* EditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
+		63A6BA85E98EB0D77127CE3C /* TypstPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypstPreviewView.swift; sourceTree = "<group>"; };
+		76B96D437D9AF99751A28AEB /* TypstCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypstCore.swift; sourceTree = "<group>"; };
+		7B1C94D72A52F78D9270A157 /* MarkdownRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownRenderer.swift; sourceTree = "<group>"; };
+		8191477F7956E82302B39B35 /* StatusBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarView.swift; sourceTree = "<group>"; };
+		877E2C019EA13306297CC3DA /* EditorBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorBridge.swift; sourceTree = "<group>"; };
+		AD4BF64D40B27670D97731EE /* WorkspaceState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceState.swift; sourceTree = "<group>"; };
+		B091EBBD1E370533DE24687C /* FileTreeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTreeModel.swift; sourceTree = "<group>"; };
+		E1E061896D427C85ED509E00 /* webview */ = {isa = PBXFileReference; lastKnownFileType = folder; name = webview; path = STypst/Resources/webview; sourceTree = SOURCE_ROOT; };
+		EC1E331324E5725F73555154 /* SyncScrollCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncScrollCoordinator.swift; sourceTree = "<group>"; };
+		EDD1EFAE72DCB31612ED83CD /* STypst.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = STypst.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F10F3DC74C020B6B106555CB /* GitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitService.swift; sourceTree = "<group>"; };
+		F9CDFE7CFA7EEF0784BC55BF /* MainWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		EA4374048CBA9BB60F3E768B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				16FBE0525E6C6F71C714EC66 /* CodeEditSourceEditor in Frameworks */,
+				F43640149A3595B93C8F4D37 /* CodeEditTextView in Frameworks */,
+				570D7CCDA2E04D7E8FED2B73 /* CodeEditLanguages in Frameworks */,
+				C7482DEA0122206C3B9F1845 /* Markdown in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		11271D09A69F43BEF1D0C16A /* Git */ = {
+			isa = PBXGroup;
+			children = (
+				4E101F5E9A4ACD4C5298FD07 /* GitPanelView.swift */,
+				F10F3DC74C020B6B106555CB /* GitService.swift */,
+			);
+			path = Git;
+			sourceTree = "<group>";
+		};
+		31D20FFBFB0F048778475403 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				EDD1EFAE72DCB31612ED83CD /* STypst.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		699EF702AAAC0C7B8BEE11DC /* StatusBar */ = {
+			isa = PBXGroup;
+			children = (
+				8191477F7956E82302B39B35 /* StatusBarView.swift */,
+			);
+			path = StatusBar;
+			sourceTree = "<group>";
+		};
+		6DB505026D0535738C6B9D62 /* TypstCore */ = {
+			isa = PBXGroup;
+			children = (
+				76B96D437D9AF99751A28AEB /* TypstCore.swift */,
+				062890A30D51AF3F3F77A476 /* TypstCoreBridge.h */,
+			);
+			path = TypstCore;
+			sourceTree = "<group>";
+		};
+		9ADFA9570CB372BCF7854F30 /* STypst */ = {
+			isa = PBXGroup;
+			children = (
+				2EA7837E231879CA92294D86 /* Assets.xcassets */,
+				E02D439DD9B0F28C880B1C2F /* App */,
+				F07B6293FE18A8967CD101ED /* Editor */,
+				11271D09A69F43BEF1D0C16A /* Git */,
+				DB48A0BC2A02E833F5E21915 /* Navigator */,
+				B73ABB9564A31E6A73564B62 /* Preview */,
+				699EF702AAAC0C7B8BEE11DC /* StatusBar */,
+				C649473D38D4A281D57FFCBF /* SyncScroll */,
+				6DB505026D0535738C6B9D62 /* TypstCore */,
+			);
+			path = STypst;
+			sourceTree = "<group>";
+		};
+		AB37728C246659038FA491EC = {
+			isa = PBXGroup;
+			children = (
+				E1E061896D427C85ED509E00 /* webview */,
+				9ADFA9570CB372BCF7854F30 /* STypst */,
+				31D20FFBFB0F048778475403 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		B73ABB9564A31E6A73564B62 /* Preview */ = {
+			isa = PBXGroup;
+			children = (
+				4976A5DBD1AA7A32D0A492B1 /* MarkdownPreviewView.swift */,
+				7B1C94D72A52F78D9270A157 /* MarkdownRenderer.swift */,
+				4127CE04E9CECEE7B1D0A1BD /* PreviewView.swift */,
+				63A6BA85E98EB0D77127CE3C /* TypstPreviewView.swift */,
+			);
+			path = Preview;
+			sourceTree = "<group>";
+		};
+		C649473D38D4A281D57FFCBF /* SyncScroll */ = {
+			isa = PBXGroup;
+			children = (
+				EC1E331324E5725F73555154 /* SyncScrollCoordinator.swift */,
+			);
+			path = SyncScroll;
+			sourceTree = "<group>";
+		};
+		DB48A0BC2A02E833F5E21915 /* Navigator */ = {
+			isa = PBXGroup;
+			children = (
+				B091EBBD1E370533DE24687C /* FileTreeModel.swift */,
+				298900421D4C61619F2B175D /* NavigatorView.swift */,
+			);
+			path = Navigator;
+			sourceTree = "<group>";
+		};
+		E02D439DD9B0F28C880B1C2F /* App */ = {
+			isa = PBXGroup;
+			children = (
+				F9CDFE7CFA7EEF0784BC55BF /* MainWindowView.swift */,
+				0CDBCD197E8DDC6F14B7D567 /* STypstApp.swift */,
+				AD4BF64D40B27670D97731EE /* WorkspaceState.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		F07B6293FE18A8967CD101ED /* Editor */ = {
+			isa = PBXGroup;
+			children = (
+				877E2C019EA13306297CC3DA /* EditorBridge.swift */,
+				57D467C30B85D77C3BBC8BBB /* EditorView.swift */,
+			);
+			path = Editor;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A7EA37947D166521F2AD6181 /* STypst */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 29A09F7DBC81E53331DBA5F3 /* Build configuration list for PBXNativeTarget "STypst" */;
+			buildPhases = (
+				66EE03ABBDF4753FE3CDCA6D /* Sources */,
+				70A2BFF20AE0C71EAF017640 /* Resources */,
+				EA4374048CBA9BB60F3E768B /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = STypst;
+			packageProductDependencies = (
+				CDCB64DA4787001EDA4D22B3 /* CodeEditSourceEditor */,
+				2D51C780292B931BB6230BAE /* CodeEditTextView */,
+				B682B12C94AC3E7C4125B687 /* CodeEditLanguages */,
+				79B2B15E915A465F690F720D /* Markdown */,
+			);
+			productName = STypst;
+			productReference = EDD1EFAE72DCB31612ED83CD /* STypst.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		73DB52882CF250FE1A2DDE24 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 42422A0161DD7C6899ECDA38 /* Build configuration list for PBXProject "STypst" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = AB37728C246659038FA491EC;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				4B5F762DEEA8EB5EB0501E61 /* XCRemoteSwiftPackageReference "CodeEditLanguages" */,
+				188B492BE3F46DE7164F59DE /* XCRemoteSwiftPackageReference "CodeEditSourceEditor" */,
+				697B2FADD73800506F28DE31 /* XCRemoteSwiftPackageReference "CodeEditTextView" */,
+				C51AC94AE0AD0B5719737C6B /* XCRemoteSwiftPackageReference "swift-markdown" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 31D20FFBFB0F048778475403 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A7EA37947D166521F2AD6181 /* STypst */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		70A2BFF20AE0C71EAF017640 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E418BAFFAF647B8C3480A6F /* Assets.xcassets in Resources */,
+				92A4F34D479DC49637C6FD02 /* webview in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		66EE03ABBDF4753FE3CDCA6D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CF303F1DE229EC5C430CDBBA /* EditorBridge.swift in Sources */,
+				03A135038F849E9E9B0C68F3 /* EditorView.swift in Sources */,
+				0ED259C94FCC6E597C5E70BF /* FileTreeModel.swift in Sources */,
+				F7C00E366AEFAA02FF729B70 /* GitPanelView.swift in Sources */,
+				5DC809E5002DB3A65D81EA8A /* GitService.swift in Sources */,
+				3BEB8266188E6DBCD89D38D8 /* MainWindowView.swift in Sources */,
+				0CD3754A17111B8C8067461E /* MarkdownPreviewView.swift in Sources */,
+				182D451A92441FF7DB4650A3 /* MarkdownRenderer.swift in Sources */,
+				08CB368E851E271A8DC47CC7 /* NavigatorView.swift in Sources */,
+				64270B97E7D0101BDB63DF1B /* PreviewView.swift in Sources */,
+				D0F137F86F9A4B57E9BA8C22 /* STypstApp.swift in Sources */,
+				3CFC07DE674C3034416C14B3 /* StatusBarView.swift in Sources */,
+				8E4A04F0F77EB2B916616893 /* SyncScrollCoordinator.swift in Sources */,
+				27C76069D93A73D1BF42AC62 /* TypstCore.swift in Sources */,
+				BF28AF7536B7C61F9C5B5209 /* TypstPreviewView.swift in Sources */,
+				45AE3C104802036F23A66857 /* WorkspaceState.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		95581C2BFA943FE24F6B656C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		BC3E4D60E61AB7F3ABA89DA8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(SRCROOT)/TypstCore/lib";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				OTHER_LDFLAGS = "$(inherited) -ltypst_core";
+				PRODUCT_BUNDLE_IDENTIFIER = com.stypst.app;
+				PRODUCT_NAME = STypst;
+				SDKROOT = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = STypst/TypstCore/TypstCoreBridge.h;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		C3CA6159F1289F1492BFDD10 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		E2DD88720E3BD51C435ECCD7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(SRCROOT)/TypstCore/lib";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				OTHER_LDFLAGS = "$(inherited) -ltypst_core";
+				PRODUCT_BUNDLE_IDENTIFIER = com.stypst.app;
+				PRODUCT_NAME = STypst;
+				SDKROOT = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = STypst/TypstCore/TypstCoreBridge.h;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		29A09F7DBC81E53331DBA5F3 /* Build configuration list for PBXNativeTarget "STypst" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BC3E4D60E61AB7F3ABA89DA8 /* Debug */,
+				E2DD88720E3BD51C435ECCD7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		42422A0161DD7C6899ECDA38 /* Build configuration list for PBXProject "STypst" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C3CA6159F1289F1492BFDD10 /* Debug */,
+				95581C2BFA943FE24F6B656C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		188B492BE3F46DE7164F59DE /* XCRemoteSwiftPackageReference "CodeEditSourceEditor" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/CodeEditApp/CodeEditSourceEditor";
+			requirement = {
+				branch = main;
+				kind = branch;
+			};
+		};
+		4B5F762DEEA8EB5EB0501E61 /* XCRemoteSwiftPackageReference "CodeEditLanguages" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/CodeEditApp/CodeEditLanguages";
+			requirement = {
+				kind = exactVersion;
+				version = 0.1.20;
+			};
+		};
+		697B2FADD73800506F28DE31 /* XCRemoteSwiftPackageReference "CodeEditTextView" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/CodeEditApp/CodeEditTextView";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.12.1;
+			};
+		};
+		C51AC94AE0AD0B5719737C6B /* XCRemoteSwiftPackageReference "swift-markdown" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/apple/swift-markdown";
+			requirement = {
+				branch = main;
+				kind = branch;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		2D51C780292B931BB6230BAE /* CodeEditTextView */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 697B2FADD73800506F28DE31 /* XCRemoteSwiftPackageReference "CodeEditTextView" */;
+			productName = CodeEditTextView;
+		};
+		79B2B15E915A465F690F720D /* Markdown */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C51AC94AE0AD0B5719737C6B /* XCRemoteSwiftPackageReference "swift-markdown" */;
+			productName = Markdown;
+		};
+		B682B12C94AC3E7C4125B687 /* CodeEditLanguages */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4B5F762DEEA8EB5EB0501E61 /* XCRemoteSwiftPackageReference "CodeEditLanguages" */;
+			productName = CodeEditLanguages;
+		};
+		CDCB64DA4787001EDA4D22B3 /* CodeEditSourceEditor */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 188B492BE3F46DE7164F59DE /* XCRemoteSwiftPackageReference "CodeEditSourceEditor" */;
+			productName = CodeEditSourceEditor;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 73DB52882CF250FE1A2DDE24 /* Project object */;
+}

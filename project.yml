@@ -1,0 +1,57 @@
+name: STypst
+options:
+  bundleIdPrefix: com.stypst
+  deploymentTarget:
+    macOS: "14.0"
+packages:
+  CodeEditSourceEditor:
+    url: https://github.com/CodeEditApp/CodeEditSourceEditor
+    branch: main
+  CodeEditTextView:
+    url: https://github.com/CodeEditApp/CodeEditTextView
+    from: 0.12.1
+  CodeEditLanguages:
+    url: https://github.com/CodeEditApp/CodeEditLanguages
+    version: 0.1.20
+  swift-markdown:
+    url: https://github.com/apple/swift-markdown
+    branch: main
+targets:
+  STypst:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: STypst
+        excludes:
+          - "Resources/**"
+      - path: STypst/Resources/webview
+        buildPhase: resources
+        type: folder
+    dependencies:
+      - package: CodeEditSourceEditor
+      - package: CodeEditTextView
+      - package: CodeEditLanguages
+      - package: swift-markdown
+        product: Markdown
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.stypst.app
+        PRODUCT_NAME: STypst
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        SWIFT_VERSION: "6.0"
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGNING_REQUIRED: NO
+        ENABLE_HARDENED_RUNTIME: NO
+        SWIFT_OBJC_BRIDGING_HEADER: STypst/TypstCore/TypstCoreBridge.h
+        LIBRARY_SEARCH_PATHS: "$(inherited) $(SRCROOT)/TypstCore/lib"
+        OTHER_LDFLAGS: "$(inherited) -ltypst_core"
+schemes:
+  STypst:
+    build:
+      targets:
+        STypst: all
+    run:
+      config: Debug
