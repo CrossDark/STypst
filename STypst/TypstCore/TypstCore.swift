@@ -17,12 +17,23 @@ enum TypstCore {
     ///
     /// - Parameter root: 可选的编译根目录（工作区文件夹或文件所在目录）。
     ///   传入后 `#import`、图片等相对路径资源从磁盘读取（沙箱限制在根目录内）。
-    static func compileHTML(_ source: String, root: String? = nil) -> CompileResult {
+    /// - Parameter main: 可选的被编辑文件绝对路径。位于 root 内时，
+    ///   相对 import（含 `../`）按文件真实所在目录解析。
+    static func compileHTML(_ source: String, root: String? = nil, main: String? = nil) -> CompileResult {
         let raw: UnsafeMutablePointer<CChar>? = source.withCString { sourcePtr in
-            if let root {
-                return root.withCString { stypst_compile_html(sourcePtr, $0) }
+            func call(_ rootPtr: UnsafePointer<CChar>?, _ mainPtr: UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>? {
+                stypst_compile_html(sourcePtr, rootPtr, mainPtr)
             }
-            return stypst_compile_html(sourcePtr, nil)
+            switch (root, main) {
+            case let (r?, m?):
+                return r.withCString { rp in m.withCString { mp in call(rp, mp) } }
+            case let (r?, nil):
+                return r.withCString { call($0, nil) }
+            case let (nil, m?):
+                return m.withCString { call(nil, $0) }
+            case (nil, nil):
+                return call(nil, nil)
+            }
         }
         guard let raw else {
             return CompileResult(

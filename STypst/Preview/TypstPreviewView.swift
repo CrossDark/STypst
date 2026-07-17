@@ -72,9 +72,11 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
         // 编译根目录：文件夹模式用工作区根，单文件模式用文件所在目录。
         // 传入后 #import / 图片等相对路径资源从磁盘读取（沙箱限制在根目录内）。
         let root = workspace?.folderURL?.path ?? workspace?.fileURL?.deletingLastPathComponent().path
+        // 被编辑文件的真实路径：相对 import（含 ../）按文件真实所在目录解析。
+        let main = workspace?.fileURL?.path
 
         Task.detached(priority: .userInitiated) { [weak self] in
-            let result = TypstCore.compileHTML(text, root: root)
+            let result = TypstCore.compileHTML(text, root: root, main: main)
             await MainActor.run { [weak self] in
                 guard let self, self.generation == gen else { return }
                 self.apply(result: result)

@@ -74,14 +74,14 @@ struct StypstWorld {
 }
 
 impl StypstWorld {
-    fn new(text: String, root: Option<std::path::PathBuf>) -> Self {
+    fn new(text: String, root: Option<std::path::PathBuf>, main: Option<std::path::PathBuf>) -> Self {
         let library = LazyHash::new(
             Library::builder()
                 .with_features([Feature::Html].into_iter().collect::<Features>())
                 .build(),
         );
         let (book, fonts) = load_fonts();
-        let main_id = FileId::new(None, VirtualPath::new("/main.typ"));
+        let main_id = FileId::new(None, Self::main_vpath(root.as_ref(), main.as_ref()));
         let source = Source::new(main_id, text);
         Self {
             library,
@@ -91,6 +91,23 @@ impl StypstWorld {
             source,
             root,
         }
+    }
+
+    /// 主文件的虚拟路径：取 main 相对 root 的路径（加 `/` 前缀），让相对 import
+    /// （包括 `../`）按真实目录结构解析；main 不在 root 内或未提供时回退 `/main.typ`。
+    fn main_vpath(
+        root: Option<&std::path::PathBuf>,
+        main: Option<&std::path::PathBuf>,
+    ) -> VirtualPath {
+        if let (Some(root), Some(main)) = (root, main) {
+            if let Ok(rel) = main.strip_prefix(root) {
+                let rel = rel.to_string_lossy().replace('\\', "/");
+                if !rel.is_empty() {
+                    return VirtualPath::new(format!("/{rel}"));
+                }
+            }
+        }
+        VirtualPath::new("/main.typ")
     }
 
     /// 将 FileId 解析为根目录内的真实路径；包路径（@preview/...）与越界路径返回 None。
@@ -182,8 +199,12 @@ fn convert_diag(world: &StypstWorld, d: &SourceDiagnostic) -> Diagnostic {
     }
 }
 
-fn compile_source(text: String, root: Option<std::path::PathBuf>) -> (Option<String>, Vec<Diagnostic>) {
-    let world = StypstWorld::new(text, root);
+fn compile_source(
+    text: String,
+    root: Option<std::path::PathBuf>,
+    main: Option<std::path::PathBuf>,
+) -> (Option<String>, Vec<Diagnostic>) {
+    let world = StypstWorld::new(text, root, main);
     let warned = typst::compile::<HtmlDocument>(&world);
 
     let mut diags: Vec<Diagnostic> = warned
@@ -250,6 +271,11 @@ fn error_json(message: &str) -> String {
 /// relative imports/resources (`#import "x.typ"`, `#image("y.png")`…) are read
 /// from disk, sandboxed to that directory.
 ///
+/// `main_utf8` is an optional UTF-8 file path (may be NULL): the absolute path
+/// of the document being edited. When it lies inside `root`, relative imports
+/// (including `../`) resolve against the file's real directory; otherwise the
+/// main file is treated as `/main.typ` at the virtual root.
+///
 /// The returned pointer must be freed with `stypst_free_string`.
 /// Returns NULL only if the JSON itself cannot be represented as a CString
 /// (should not happen, serde_json escapes control characters).
@@ -257,7 +283,18 @@ fn error_json(message: &str) -> String {
 pub extern "C" fn stypst_compile_html(
     source_utf8: *const c_char,
     root_utf8: *const c_char,
+    main_utf8: *const c_char,
 ) -> *mut c_char {
+    fn opt_path(p: *const c_char) -> Option<std::path::PathBuf> {
+        if p.is_null() {
+            return None;
+        }
+        match unsafe { CStr::from_ptr(p) }.to_str() {
+            Ok(s) if !s.is_empty() => Some(std::path::PathBuf::from(s)),
+            _ => None,
+        }
+    }
+
     let result = catch_unwind(AssertUnwindSafe(|| {
         if source_utf8.is_null() {
             return error_json("null source pointer");
@@ -266,15 +303,7 @@ pub extern "C" fn stypst_compile_html(
             Ok(s) => s.to_owned(),
             Err(_) => return error_json("source is not valid UTF-8"),
         };
-        let root = if root_utf8.is_null() {
-            None
-        } else {
-            match unsafe { CStr::from_ptr(root_utf8) }.to_str() {
-                Ok(s) if !s.is_empty() => Some(std::path::PathBuf::from(s)),
-                _ => None,
-            }
-        };
-        let (html, diags) = compile_source(text, root);
+        let (html, diags) = compile_source(text, opt_path(root_utf8), opt_path(main_utf8));
         build_json(html, &diags)
     }));
 
@@ -307,14 +336,20 @@ mod tests {
     use std::ffi::CString;
 
     fn compile(src: &str) -> String {
-        compile_with_root(src, None)
+        compile_full(src, None, None)
     }
 
     fn compile_with_root(src: &str, root: Option<&str>) -> String {
+        compile_full(src, root, None)
+    }
+
+    fn compile_full(src: &str, root: Option<&str>, main: Option<&str>) -> String {
         let c = CString::new(src).unwrap();
         let root_c = root.map(|r| CString::new(r).unwrap());
         let root_ptr = root_c.as_ref().map_or(ptr::null(), |r| r.as_ptr());
-        let ptr = stypst_compile_html(c.as_ptr(), root_ptr);
+        let main_c = main.map(|m| CString::new(m).unwrap());
+        let main_ptr = main_c.as_ref().map_or(ptr::null(), |m| m.as_ptr());
+        let ptr = stypst_compile_html(c.as_ptr(), root_ptr, main_ptr);
         assert!(!ptr.is_null());
         let out = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned();
         unsafe { stypst_free_string(ptr) };
@@ -374,6 +409,51 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&json).unwrap();
         let diags = v["diagnostics"].as_array().unwrap();
         assert!(!diags.is_empty(), "escape should be diagnosed: {json}");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn sibling_import_in_subdirectory_resolves_next_to_main() {
+        // 主文件在子目录：同目录 import 必须命中子目录文件，而非根目录同名文件。
+        let dir = std::env::temp_dir().join(format!("stypst-test-sub-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("docs")).unwrap();
+        std::fs::write(dir.join("defs.typ"), "#let m = [ROOT级]").unwrap();
+        std::fs::write(dir.join("docs/defs.typ"), "#let m = [DOCS子目录]").unwrap();
+
+        let main = dir.join("docs/main.typ");
+        let src = "#import \"defs.typ\": m\n\n#m";
+        let json = compile_full(
+            src,
+            Some(dir.to_str().unwrap()),
+            Some(main.to_str().unwrap()),
+        );
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let html = v["html"].as_str().expect("should compile: {json}");
+        assert!(html.contains("DOCS子目录"), "wrong resolution: {html}");
+        assert!(!html.contains("ROOT级"), "hit root-level file: {html}");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn parent_import_within_root_resolves() {
+        // 主文件在子目录：`../` 引用根内其他目录的文件必须可解析。
+        let dir = std::env::temp_dir().join(format!("stypst-test-up-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("docs")).unwrap();
+        std::fs::create_dir_all(dir.join("common")).unwrap();
+        std::fs::write(dir.join("common/defs.typ"), "#let m = [来自common目录]").unwrap();
+
+        let main = dir.join("docs/main.typ");
+        let src = "#import \"../common/defs.typ\": m\n\n#m";
+        let json = compile_full(
+            src,
+            Some(dir.to_str().unwrap()),
+            Some(main.to_str().unwrap()),
+        );
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let html = v["html"].as_str().expect("parent import should compile: {json}");
+        assert!(html.contains("来自common目录"), "parent import missing: {html}");
+
         std::fs::remove_dir_all(&dir).ok();
     }
 }

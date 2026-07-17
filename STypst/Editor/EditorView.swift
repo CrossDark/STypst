@@ -16,12 +16,12 @@ struct EditorView: View {
         _bridge = State(wrappedValue: EditorBridge(workspace: workspace))
     }
 
-    /// CodeEditLanguages has no Typst grammar; `.typ` falls back to plain text.
-    /// (Limitation verified against CodeLanguage's supported list — see README notes.)
+    /// CodeEditLanguages 的 Typst 语法由内置 tree-sitter-typst（vendored）提供。
     private var codeLanguage: CodeLanguage {
         switch workspace.language {
         case .markdown: return .markdown
-        case .typst, .plain: return .default
+        case .typst: return .typst
+        case .plain: return .default
         }
     }
 
