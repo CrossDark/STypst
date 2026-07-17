@@ -8,6 +8,8 @@ struct EditorView: View {
     @ObservedObject var workspace: WorkspaceState
     @State private var editorState = SourceEditorState()
     @State private var bridge: EditorBridge
+    /// 编辑器字号（设置页可调，⌘, 打开设置）。
+    @AppStorage("editorFontSize") private var editorFontSize = 12.0
 
     init(workspace: WorkspaceState) {
         self.workspace = workspace
@@ -30,7 +32,7 @@ struct EditorView: View {
             configuration: SourceEditorConfiguration(
                 appearance: .init(
                     theme: Self.editorTheme,
-                    font: .monospacedSystemFont(ofSize: 12, weight: .regular),
+                    font: .monospacedSystemFont(ofSize: editorFontSize, weight: .regular),
                     wrapLines: true
                 )
             ),

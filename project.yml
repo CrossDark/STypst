@@ -1,6 +1,7 @@
 name: STypst
 options:
   bundleIdPrefix: com.stypst
+  developmentLanguage: zh-Hans
   deploymentTarget:
     macOS: "14.0"
 packages:

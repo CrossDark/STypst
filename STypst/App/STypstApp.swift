@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Application entry point. Single-window CodeEdit-style editor for Typst & Markdown.
+/// 应用入口：单窗口 CodeEdit 风格的 Typst & Markdown 编辑器。
 @main
 struct STypstApp: App {
     @StateObject private var workspace = WorkspaceState()
@@ -26,6 +26,11 @@ struct STypstApp: App {
                 Button("存储") { workspace.saveFile() }
                     .keyboardShortcut("s", modifiers: .command)
             }
+        }
+
+        // 设置场景：自动获得 ⌘, 快捷键与"设置…"菜单项。
+        Settings {
+            SettingsView()
         }
     }
 }

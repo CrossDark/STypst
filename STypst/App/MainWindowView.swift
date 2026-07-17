@@ -3,6 +3,8 @@ import SwiftUI
 /// CodeEdit-style three-column main window: navigator | editor+preview | git, plus status bar.
 struct MainWindowView: View {
     @EnvironmentObject var workspace: WorkspaceState
+    /// 同步滚动开关（设置页可调）；变化时同步到协调器。
+    @AppStorage("syncScrollEnabled") private var syncScrollEnabled = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,6 +31,10 @@ struct MainWindowView: View {
             Divider()
             StatusBarView(workspace: workspace)
                 .frame(height: 22)
+        }
+        .onAppear { workspace.syncScroll.isEnabled = syncScrollEnabled }
+        .onChange(of: syncScrollEnabled) { _, newValue in
+            workspace.syncScroll.isEnabled = newValue
         }
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {

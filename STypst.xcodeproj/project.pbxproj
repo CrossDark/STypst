@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		03A135038F849E9E9B0C68F3 /* EditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D467C30B85D77C3BBC8BBB /* EditorView.swift */; };
 		08CB368E851E271A8DC47CC7 /* NavigatorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 298900421D4C61619F2B175D /* NavigatorView.swift */; };
+		0A5D6EEEC36218DB6E21821B /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = FE8BC0FACA68945DA89DF6EC /* Localizable.strings */; };
 		0CD3754A17111B8C8067461E /* MarkdownPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4976A5DBD1AA7A32D0A492B1 /* MarkdownPreviewView.swift */; };
 		0ED259C94FCC6E597C5E70BF /* FileTreeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B091EBBD1E370533DE24687C /* FileTreeModel.swift */; };
 		16FBE0525E6C6F71C714EC66 /* CodeEditSourceEditor in Frameworks */ = {isa = PBXBuildFile; productRef = CDCB64DA4787001EDA4D22B3 /* CodeEditSourceEditor */; };
@@ -27,6 +28,7 @@
 		C7482DEA0122206C3B9F1845 /* Markdown in Frameworks */ = {isa = PBXBuildFile; productRef = 79B2B15E915A465F690F720D /* Markdown */; };
 		CF303F1DE229EC5C430CDBBA /* EditorBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 877E2C019EA13306297CC3DA /* EditorBridge.swift */; };
 		D0F137F86F9A4B57E9BA8C22 /* STypstApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CDBCD197E8DDC6F14B7D567 /* STypstApp.swift */; };
+		E3CE0772E2427F9D65A147BF /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2EAC7B9106BECD53489B3C3 /* SettingsView.swift */; };
 		F43640149A3595B93C8F4D37 /* CodeEditTextView in Frameworks */ = {isa = PBXBuildFile; productRef = 2D51C780292B931BB6230BAE /* CodeEditTextView */; };
 		F7C00E366AEFAA02FF729B70 /* GitPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E101F5E9A4ACD4C5298FD07 /* GitPanelView.swift */; };
 /* End PBXBuildFile section */
@@ -42,11 +44,13 @@
 		57D467C30B85D77C3BBC8BBB /* EditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
 		63A6BA85E98EB0D77127CE3C /* TypstPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypstPreviewView.swift; sourceTree = "<group>"; };
 		76B96D437D9AF99751A28AEB /* TypstCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypstCore.swift; sourceTree = "<group>"; };
+		78E6B30140121E77B856FCA8 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		7B1C94D72A52F78D9270A157 /* MarkdownRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownRenderer.swift; sourceTree = "<group>"; };
 		8191477F7956E82302B39B35 /* StatusBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarView.swift; sourceTree = "<group>"; };
 		877E2C019EA13306297CC3DA /* EditorBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorBridge.swift; sourceTree = "<group>"; };
 		AD4BF64D40B27670D97731EE /* WorkspaceState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceState.swift; sourceTree = "<group>"; };
 		B091EBBD1E370533DE24687C /* FileTreeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTreeModel.swift; sourceTree = "<group>"; };
+		B2EAC7B9106BECD53489B3C3 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		E1E061896D427C85ED509E00 /* webview */ = {isa = PBXFileReference; lastKnownFileType = folder; name = webview; path = STypst/Resources/webview; sourceTree = SOURCE_ROOT; };
 		EC1E331324E5725F73555154 /* SyncScrollCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncScrollCoordinator.swift; sourceTree = "<group>"; };
 		EDD1EFAE72DCB31612ED83CD /* STypst.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = STypst.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -110,6 +114,7 @@
 				E02D439DD9B0F28C880B1C2F /* App */,
 				F07B6293FE18A8967CD101ED /* Editor */,
 				11271D09A69F43BEF1D0C16A /* Git */,
+				FE8BC0FACA68945DA89DF6EC /* Localizable.strings */,
 				DB48A0BC2A02E833F5E21915 /* Navigator */,
 				B73ABB9564A31E6A73564B62 /* Preview */,
 				699EF702AAAC0C7B8BEE11DC /* StatusBar */,
@@ -160,6 +165,7 @@
 			isa = PBXGroup;
 			children = (
 				F9CDFE7CFA7EEF0784BC55BF /* MainWindowView.swift */,
+				B2EAC7B9106BECD53489B3C3 /* SettingsView.swift */,
 				0CDBCD197E8DDC6F14B7D567 /* STypstApp.swift */,
 				AD4BF64D40B27670D97731EE /* WorkspaceState.swift */,
 			);
@@ -213,11 +219,11 @@
 				};
 			};
 			buildConfigurationList = 42422A0161DD7C6899ECDA38 /* Build configuration list for PBXProject "STypst" */;
-			developmentRegion = en;
+			developmentRegion = "zh-Hans";
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
-				en,
+				"zh-Hans",
 			);
 			mainGroup = AB37728C246659038FA491EC;
 			minimizedProjectReferenceProxies = 1;
@@ -243,6 +249,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5E418BAFFAF647B8C3480A6F /* Assets.xcassets in Resources */,
+				0A5D6EEEC36218DB6E21821B /* Localizable.strings in Resources */,
 				92A4F34D479DC49637C6FD02 /* webview in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -265,6 +272,7 @@
 				08CB368E851E271A8DC47CC7 /* NavigatorView.swift in Sources */,
 				64270B97E7D0101BDB63DF1B /* PreviewView.swift in Sources */,
 				D0F137F86F9A4B57E9BA8C22 /* STypstApp.swift in Sources */,
+				E3CE0772E2427F9D65A147BF /* SettingsView.swift in Sources */,
 				3CFC07DE674C3034416C14B3 /* StatusBarView.swift in Sources */,
 				8E4A04F0F77EB2B916616893 /* SyncScrollCoordinator.swift in Sources */,
 				27C76069D93A73D1BF42AC62 /* TypstCore.swift in Sources */,
@@ -274,6 +282,17 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		FE8BC0FACA68945DA89DF6EC /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				78E6B30140121E77B856FCA8 /* zh-Hans */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		95581C2BFA943FE24F6B656C /* Release */ = {

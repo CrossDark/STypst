@@ -72,9 +72,12 @@ final class WorkspaceState: ObservableObject {
     /// Called by the editor bridge whenever the text changes.
     func textDidChange() {
         isDirty = true
+        // 编译延迟可在设置页调整（未设置时默认 250ms）。
+        let stored = UserDefaults.standard.double(forKey: "compileDebounceMs")
+        let debounceMs = stored > 0 ? Int(stored) : 250
         debounceTask?.cancel()
         debounceTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(250))
+            try? await Task.sleep(for: .milliseconds(debounceMs))
             guard !Task.isCancelled, let self else { return }
             self.previewText = self.text
         }
