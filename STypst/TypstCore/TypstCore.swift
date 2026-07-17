@@ -14,8 +14,17 @@ enum TypstCore {
 
     /// Compiles Typst source to HTML. Never throws: failures surface as
     /// a nil `html` plus error diagnostics (including panics caught in Rust).
-    static func compileHTML(_ source: String) -> CompileResult {
-        guard let raw = source.withCString({ stypst_compile_html($0) }) else {
+    ///
+    /// - Parameter root: 可选的编译根目录（工作区文件夹或文件所在目录）。
+    ///   传入后 `#import`、图片等相对路径资源从磁盘读取（沙箱限制在根目录内）。
+    static func compileHTML(_ source: String, root: String? = nil) -> CompileResult {
+        let raw: UnsafeMutablePointer<CChar>? = source.withCString { sourcePtr in
+            if let root {
+                return root.withCString { stypst_compile_html(sourcePtr, $0) }
+            }
+            return stypst_compile_html(sourcePtr, nil)
+        }
+        guard let raw else {
             return CompileResult(
                 html: nil,
                 diagnostics: [TypstDiagnostic(line: 0, column: 0, severity: "error",

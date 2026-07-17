@@ -3,18 +3,26 @@ import Markdown
 
 /// Walks a swift-markdown AST and builds a styled NSAttributedString.
 ///
-/// TODO(sync-scroll): record per-source-line character ranges while rendering so the
-/// sync-scroll coordinator can upgrade from proportional to line-anchor mapping.
+/// 渲染过程中同时记录行级锚点（源码行号 → 输出串字符偏移），
+/// 供同步滚动从比例映射升级为行级映射。
 struct MarkdownRenderer: MarkupWalker {
+    /// 渲染结果：富文本 + 行锚点表（按文档顺序，行号与偏移均递增）。
+    struct Rendered {
+        let string: NSAttributedString
+        let lineAnchors: [(line: Int, offset: Int)]
+    }
+
     /// Renders Markdown source into an attributed string (semantic colors: follows dark mode).
-    static func render(_ source: String) -> NSAttributedString {
+    static func render(_ source: String) -> Rendered {
         var renderer = MarkdownRenderer()
         let document = Document(parsing: source)
         renderer.visitDocument(document)
-        return renderer.output
+        return Rendered(string: renderer.output, lineAnchors: renderer.lineAnchors)
     }
 
     private(set) var output = NSMutableAttributedString()
+    /// 行级锚点：(源码行号 1 起始, 输出串中的字符偏移)。
+    private(set) var lineAnchors: [(line: Int, offset: Int)] = []
 
     // MARK: Style state
 
@@ -36,6 +44,13 @@ struct MarkdownRenderer: MarkupWalker {
             .font: baseFont,
             .foregroundColor: NSColor.labelColor,
         ]
+    }
+
+    /// 记录块级元素起始行锚点（同一行不重复记录）。
+    private mutating func recordAnchor(for markup: some Markup) {
+        guard let line = markup.range?.lowerBound.line, line > 0 else { return }
+        if lineAnchors.last?.line == line { return }
+        lineAnchors.append((line, output.length))
     }
 
     /// Merges `attrs` over the current attributes until `popAttributes()` is called.
@@ -72,6 +87,7 @@ struct MarkdownRenderer: MarkupWalker {
     // MARK: Block elements
 
     mutating func visitHeading(_ heading: Heading) {
+        recordAnchor(for: heading)
         let size: CGFloat = switch heading.level {
         case 1: 26
         case 2: 22
@@ -86,11 +102,13 @@ struct MarkdownRenderer: MarkupWalker {
     }
 
     mutating func visitParagraph(_ paragraph: Paragraph) {
+        recordAnchor(for: paragraph)
         descendInto(paragraph)
         appendBlockBreak(count: insideListItem ? 1 : 2)
     }
 
     mutating func visitCodeBlock(_ codeBlock: CodeBlock) {
+        recordAnchor(for: codeBlock)
         let paragraph = NSMutableParagraphStyle()
         paragraph.firstLineHeadIndent = 8
         paragraph.headIndent = 8
@@ -108,6 +126,7 @@ struct MarkdownRenderer: MarkupWalker {
     }
 
     mutating func visitBlockQuote(_ blockQuote: BlockQuote) {
+        recordAnchor(for: blockQuote)
         let paragraph = NSMutableParagraphStyle()
         paragraph.firstLineHeadIndent = 20
         paragraph.headIndent = 20
@@ -120,6 +139,7 @@ struct MarkdownRenderer: MarkupWalker {
     }
 
     mutating func visitOrderedList(_ orderedList: OrderedList) {
+        recordAnchor(for: orderedList)
         listStack.append(.ordered(0))
         descendInto(orderedList)
         listStack.removeLast()
@@ -127,6 +147,7 @@ struct MarkdownRenderer: MarkupWalker {
     }
 
     mutating func visitUnorderedList(_ unorderedList: UnorderedList) {
+        recordAnchor(for: unorderedList)
         listStack.append(.unordered)
         descendInto(unorderedList)
         listStack.removeLast()
@@ -134,6 +155,7 @@ struct MarkdownRenderer: MarkupWalker {
     }
 
     mutating func visitListItem(_ listItem: ListItem) {
+        recordAnchor(for: listItem)
         let depth = max(0, listStack.count - 1)
         let indent = String(repeating: "    ", count: depth)
         let marker: String
@@ -151,6 +173,7 @@ struct MarkdownRenderer: MarkupWalker {
     }
 
     mutating func visitThematicBreak(_ thematicBreak: ThematicBreak) {
+        recordAnchor(for: thematicBreak)
         pushAttributes([.foregroundColor: NSColor.separatorColor])
         append("———————————————————————")
         popAttributes()
@@ -158,6 +181,7 @@ struct MarkdownRenderer: MarkupWalker {
     }
 
     mutating func visitHTMLBlock(_ html: HTMLBlock) {
+        recordAnchor(for: html)
         pushAttributes([.font: monoFont, .foregroundColor: NSColor.secondaryLabelColor])
         append(html.rawHTML)
         popAttributes()

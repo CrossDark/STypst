@@ -39,6 +39,11 @@ struct EditorView: View {
             state: $editorState,
             coordinators: [bridge]
         )
+        // SourceEditor 的 String binding 单向（view → binding）：程序化修改
+        // workspace.text 不会更新视图，打开/新建文件时主动把文本灌进编辑器。
+        .onChange(of: workspace.fileURL) { _, _ in
+            bridge.loadText(workspace.text)
+        }
     }
 
     /// Semantic-color theme that follows system light/dark automatically.

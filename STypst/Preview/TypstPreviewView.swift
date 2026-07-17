@@ -5,6 +5,9 @@ import WebKit
 ///
 /// Flow: debounced source text → `TypstCore.compileHTML` on a background queue →
 /// inject app CSS/scroll-sync JS → `loadHTMLString` on the main thread.
+///
+/// 行级同步滚动：Swift 侧提取源码中的标题行（`= 标题`），注入页面后由 JS
+/// 按顺序与 h1–h6 元素配对形成锚点表；锚点间线性插值，无标题时回退比例映射。
 struct TypstPreviewView: NSViewRepresentable {
     @ObservedObject var workspace: WorkspaceState
 
@@ -39,6 +42,11 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
     private var generation = 0
     private var lastRendered: String?
 
+    /// 最近一次源码中的标题行号（1 起始，按顺序），供行级锚点同步。
+    private var headingLines: [Int] = []
+    /// 是否存在标题锚点（决定行级同步是否可用，否则协调器回退比例映射）。
+    private var hasHeadingAnchors: Bool { !headingLines.isEmpty }
+
     init(workspace: WorkspaceState) {
         self.workspace = workspace
         super.init()
@@ -58,16 +66,39 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
     func renderIfNeeded(text: String) {
         guard text != lastRendered else { return }
         lastRendered = text
+        headingLines = Self.extractHeadingLines(from: text)
         generation += 1
         let gen = generation
+        // 编译根目录：文件夹模式用工作区根，单文件模式用文件所在目录。
+        // 传入后 #import / 图片等相对路径资源从磁盘读取（沙箱限制在根目录内）。
+        let root = workspace?.folderURL?.path ?? workspace?.fileURL?.deletingLastPathComponent().path
 
         Task.detached(priority: .userInitiated) { [weak self] in
-            let result = TypstCore.compileHTML(text)
+            let result = TypstCore.compileHTML(text, root: root)
             await MainActor.run { [weak self] in
                 guard let self, self.generation == gen else { return }
                 self.apply(result: result)
             }
         }
+    }
+
+    /// 提取 Typst 源码中的标题行号（`= 一级标题`、`== 二级标题`……）。
+    /// 近似实现：行首 `=`（至多 6 个）后跟空白即视为标题，代码块内可能误判，可接受。
+    private static func extractHeadingLines(from source: String) -> [Int] {
+        var lines: [Int] = []
+        var lineNumber = 0
+        for raw in source.split(separator: "\n", omittingEmptySubsequences: false) {
+            lineNumber += 1
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            // `=` 后必须跟空白才算标题（排除 `==` 比较等代码行）
+            if line.hasPrefix("=") {
+                let markers = line.prefix(while: { $0 == "=" })
+                if markers.count <= 6, line.dropFirst(markers.count).first == " " {
+                    lines.append(lineNumber)
+                }
+            }
+        }
+        return lines
     }
 
     @MainActor
@@ -76,17 +107,28 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
         workspace.diagnostics = result.diagnostics
         let page: String
         if let html = result.html {
-            page = Self.inject(into: html)
+            page = Self.inject(into: html, headingLines: headingLines)
         } else {
             page = Self.errorPage(diagnostics: result.diagnostics)
         }
         webView.loadHTMLString(page, baseURL: nil)
     }
 
+    // MARK: - 滚动同步
+
     /// Scrolls the preview to a relative vertical position (0...1).
     @MainActor
     func scrollTo(ratio: CGFloat) {
         webView?.evaluateJavaScript("window.stypstScrollTo && window.stypstScrollTo(\(ratio))", completionHandler: nil)
+    }
+
+    /// 滚动预览到指定源码行（基于标题锚点插值）；锚点可用返回 true。
+    @MainActor
+    @discardableResult
+    func scrollTo(line: Int) -> Bool {
+        guard hasHeadingAnchors else { return false }
+        webView?.evaluateJavaScript("window.stypstScrollToLine && window.stypstScrollToLine(\(line))", completionHandler: nil)
+        return true
     }
 
     // MARK: JS → Swift
@@ -95,8 +137,9 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
         guard message.name == "stypst", let body = message.body as? [String: Any],
               body["type"] as? String == "scroll",
               let ratio = body["ratio"] as? Double else { return }
+        let line = (body["line"] as? NSNumber)?.intValue
         Task { @MainActor [weak self] in
-            self?.workspace?.syncScroll.previewDidScroll(ratio: ratio)
+            self?.workspace?.syncScroll.previewDidScroll(line: line, ratio: ratio)
         }
     }
 
@@ -105,7 +148,7 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
     /// Injects the app stylesheet and scroll-sync script into a full HTML
     /// document produced by `typst_html::html` (`<!DOCTYPE html>…</html>`).
     /// Falls back to wrapping the fragment if the markers are missing.
-    private static func inject(into document: String) -> String {
+    private static func inject(into document: String, headingLines: [Int]) -> String {
         var out = document
         if let range = out.range(of: "</head>") {
             out.replaceSubrange(range, with: Self.styleTag + "</head>")
@@ -113,10 +156,11 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
             out = "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" + Self.styleTag
                 + "</head><body>" + out
         }
+        let script = Self.scriptTag(headingLines: headingLines)
         if let range = out.range(of: "</body>") {
-            out.replaceSubrange(range, with: Self.scriptTag + "</body>")
+            out.replaceSubrange(range, with: script + "</body>")
         } else {
-            out += Self.scriptTag + "</body></html>"
+            out += script + "</body></html>"
         }
         return out
     }
@@ -165,9 +209,6 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
       @media (prefers-color-scheme: dark) {
         body { background: #1c1c1e; }
       }
-      /* Wrap the typst output in a "sheet": typst html export puts block
-         elements directly under <body>, so we style a synthetic sheet via
-         the children when JS is present; simpler: give body itself the sheet. */
       body {
         background-clip: padding-box;
       }
@@ -199,26 +240,86 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
     </style>
     """
 
-    /// Reports user scroll position to Swift; exposes stypstScrollTo(ratio)
-    /// for editor→preview proportional sync.
-    private static let scriptTag = """
-    <script>
-      (function () {
-        var lastSent = 0;
-        function maxScroll() {
-          return Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-        }
-        window.addEventListener('scroll', function () {
-          var now = Date.now();
-          if (now - lastSent < 80) return;
-          lastSent = now;
-          if (!window.webkit || !window.webkit.messageHandlers || !window.webkit.messageHandlers.stypst) return;
-          window.webkit.messageHandlers.stypst.postMessage({ type: 'scroll', ratio: window.scrollY / maxScroll() });
-        }, { passive: true });
-        window.stypstScrollTo = function (ratio) {
-          window.scrollTo(0, Math.max(0, Math.min(1, ratio)) * maxScroll());
-        };
-      })();
-    </script>
-    """
+    /// 滚动同步脚本：比例映射 + 标题锚点行级映射（双向）。
+    private static func scriptTag(headingLines: [Int]) -> String {
+        let linesJSON = headingLines.map(String.init).joined(separator: ",")
+        return """
+        <script>
+          (function () {
+            var headingLines = [\(linesJSON)];
+            var anchors = null; // [{line, y}] 按文档顺序
+
+            function maxScroll() {
+              return Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+            }
+
+            function setupAnchors() {
+              var els = document.querySelectorAll('h1,h2,h3,h4,h5,h6');
+              anchors = [];
+              var n = Math.min(els.length, headingLines.length);
+              for (var i = 0; i < n; i++) {
+                var rect = els[i].getBoundingClientRect();
+                anchors.push({ line: headingLines[i], y: rect.top + window.scrollY });
+              }
+            }
+
+            // 行号 → 页面 Y（锚点间线性插值）
+            function yForLine(line) {
+              if (!anchors || anchors.length === 0) return null;
+              if (line <= anchors[0].line) return anchors[0].y;
+              for (var i = 1; i < anchors.length; i++) {
+                var a = anchors[i - 1], b = anchors[i];
+                if (line <= b.line) {
+                  var frac = (line - a.line) / Math.max(1, b.line - a.line);
+                  return a.y + frac * (b.y - a.y);
+                }
+              }
+              return anchors[anchors.length - 1].y;
+            }
+
+            // 页面 Y → 行号（锚点间线性插值）
+            function lineForY(y) {
+              if (!anchors || anchors.length === 0) return null;
+              if (y <= anchors[0].y) return anchors[0].line;
+              for (var i = 1; i < anchors.length; i++) {
+                var a = anchors[i - 1], b = anchors[i];
+                if (y <= b.y) {
+                  var frac = (y - a.y) / Math.max(1, b.y - a.y);
+                  return Math.round(a.line + frac * (b.line - a.line));
+                }
+              }
+              return anchors[anchors.length - 1].line;
+            }
+
+            window.stypstScrollTo = function (ratio) {
+              window.scrollTo(0, Math.max(0, Math.min(1, ratio)) * maxScroll());
+            };
+            window.stypstScrollToLine = function (line) {
+              var y = yForLine(line);
+              if (y === null) { window.stypstScrollTo(0); return; }
+              window.scrollTo(0, Math.max(0, y - 8));
+            };
+
+            var lastSent = 0;
+            window.addEventListener('scroll', function () {
+              var now = Date.now();
+              if (now - lastSent < 80) return;
+              lastSent = now;
+              if (!window.webkit || !window.webkit.messageHandlers || !window.webkit.messageHandlers.stypst) return;
+              window.webkit.messageHandlers.stypst.postMessage({
+                type: 'scroll',
+                ratio: window.scrollY / maxScroll(),
+                line: lineForY(window.scrollY)
+              });
+            }, { passive: true });
+
+            if (document.readyState === 'loading') {
+              document.addEventListener('DOMContentLoaded', setupAnchors);
+            } else {
+              setupAnchors();
+            }
+          })();
+        </script>
+        """
+    }
 }

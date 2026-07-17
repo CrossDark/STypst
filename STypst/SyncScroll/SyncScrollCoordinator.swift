@@ -1,10 +1,10 @@
 import Foundation
 
-/// Two-way proportional scroll synchronization between editor and preview.
+/// 编辑器与预览之间的双向滚动同步协调器。
 ///
-/// Loop prevention: when side A drives side B, side B is "marked" for a short
-/// cooldown window (~250 ms); scroll events coming from the marked side during
-/// that window are treated as feedback of our own programmatic scroll and ignored.
+/// 优先使用行级锚点映射（编辑区首行行号 ↔ 预览锚点），锚点不可用时
+/// 退化为比例映射。防回环：A 侧驱动 B 侧时给 B 侧打标记，冷却窗（约 250ms）
+/// 内来自 B 侧的滚动事件视为程序化滚动的反馈，直接忽略。
 @MainActor
 final class SyncScrollCoordinator {
     enum Side {
@@ -26,18 +26,29 @@ final class SyncScrollCoordinator {
         return ContinuousClock.now - t < cooldown
     }
 
-    /// Editor scrolled (user) → scroll the preview proportionally.
-    func editorDidScroll(ratio: CGFloat) {
+    /// 编辑器滚动（用户）→ 同步预览。优先按行号锚定，失败按比例。
+    func editorDidScroll(line: Int?, ratio: CGFloat) {
         guard isEnabled, !marked(.editor) else { return }
         marks[.preview] = .now
-        typstPreview?.scrollTo(ratio: ratio)
-        markdownPreview?.scrollTo(ratio: ratio)
+        var handled = false
+        if let line {
+            if typstPreview?.scrollTo(line: line) == true { handled = true }
+            if !handled, markdownPreview?.scrollTo(line: line) == true { handled = true }
+        }
+        if !handled {
+            typstPreview?.scrollTo(ratio: ratio)
+            markdownPreview?.scrollTo(ratio: ratio)
+        }
     }
 
-    /// Preview scrolled (user) → scroll the editor proportionally.
-    func previewDidScroll(ratio: CGFloat) {
+    /// 预览滚动（用户）→ 同步编辑器。优先按行号锚定，失败按比例。
+    func previewDidScroll(line: Int?, ratio: CGFloat) {
         guard isEnabled, !marked(.preview) else { return }
         marks[.editor] = .now
-        editor?.scrollTo(ratio: ratio)
+        if let line {
+            editor?.scrollTo(line: line)
+        } else {
+            editor?.scrollTo(ratio: ratio)
+        }
     }
 }

@@ -3,9 +3,14 @@
 
 /// Compiles Typst source (UTF-8, NUL-terminated) to a JSON string:
 /// `{"html": string|null, "diagnostics": [{"severity","message","line","column"}]}`.
+///
+/// `root_utf8` is an optional UTF-8 directory path (may be NULL). When given,
+/// relative imports/resources (`#import "x.typ"`, `#image("y.png")`…) are read
+/// from disk, sandboxed to that directory.
+///
 /// The returned string must be freed with `stypst_free_string`.
 /// Returns NULL only on an unrecoverable internal failure.
-char *stypst_compile_html(const char *source_utf8);
+char *stypst_compile_html(const char *source_utf8, const char *root_utf8);
 
 /// Frees a string previously returned by `stypst_compile_html`. NULL is a no-op.
 void stypst_free_string(char *s);

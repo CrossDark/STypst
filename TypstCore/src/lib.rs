@@ -67,10 +67,14 @@ struct StypstWorld {
     fonts: Vec<Font>,
     main_id: FileId,
     source: Source,
+    /// 文件系统根目录（工作区文件夹或文件所在目录）。
+    /// 为 Some 时，`#import "other.typ"`、`#image("x.png")` 等相对路径从磁盘读取；
+    /// 路径被限制在根目录内（`VirtualPath::resolve` 负责沙箱化）。
+    root: Option<std::path::PathBuf>,
 }
 
 impl StypstWorld {
-    fn new(text: String) -> Self {
+    fn new(text: String, root: Option<std::path::PathBuf>) -> Self {
         let library = LazyHash::new(
             Library::builder()
                 .with_features([Feature::Html].into_iter().collect::<Features>())
@@ -85,7 +89,17 @@ impl StypstWorld {
             fonts,
             main_id,
             source,
+            root,
         }
+    }
+
+    /// 将 FileId 解析为根目录内的真实路径；包路径（@preview/...）与越界路径返回 None。
+    fn resolve(&self, id: FileId) -> Option<std::path::PathBuf> {
+        if id.package().is_some() {
+            return None; // 无包注册表：@preview 包暂不支持
+        }
+        let root = self.root.as_ref()?;
+        id.vpath().resolve(root)
     }
 }
 
@@ -104,15 +118,21 @@ impl World for StypstWorld {
 
     fn source(&self, id: FileId) -> FileResult<Source> {
         if id == self.main_id {
-            Ok(self.source.clone())
-        } else {
-            Err(FileError::NotFound(
-                id.vpath().as_rootless_path().to_path_buf(),
-            ))
+            return Ok(self.source.clone());
         }
+        let bytes = self.file(id)?;
+        let text = String::from_utf8(bytes.to_vec()).map_err(|_| FileError::InvalidUtf8)?;
+        Ok(Source::new(id, text))
     }
 
     fn file(&self, id: FileId) -> FileResult<Bytes> {
+        if let Some(path) = self.resolve(id) {
+            return std::fs::read(&path).map(Bytes::new).map_err(|e| match e.kind() {
+                std::io::ErrorKind::NotFound => FileError::NotFound(path.clone()),
+                std::io::ErrorKind::PermissionDenied => FileError::AccessDenied,
+                _ => FileError::Other(None),
+            });
+        }
         Err(FileError::NotFound(
             id.vpath().as_rootless_path().to_path_buf(),
         ))
@@ -162,8 +182,8 @@ fn convert_diag(world: &StypstWorld, d: &SourceDiagnostic) -> Diagnostic {
     }
 }
 
-fn compile_source(text: String) -> (Option<String>, Vec<Diagnostic>) {
-    let world = StypstWorld::new(text);
+fn compile_source(text: String, root: Option<std::path::PathBuf>) -> (Option<String>, Vec<Diagnostic>) {
+    let world = StypstWorld::new(text, root);
     let warned = typst::compile::<HtmlDocument>(&world);
 
     let mut diags: Vec<Diagnostic> = warned
@@ -226,11 +246,18 @@ fn error_json(message: &str) -> String {
 /// Compile Typst source (UTF-8, NUL-terminated) to a JSON string:
 /// `{"html": string|null, "diagnostics": [{"severity","message","line","column"}]}`
 ///
+/// `root_utf8` is an optional UTF-8 directory path (may be NULL). When given,
+/// relative imports/resources (`#import "x.typ"`, `#image("y.png")`…) are read
+/// from disk, sandboxed to that directory.
+///
 /// The returned pointer must be freed with `stypst_free_string`.
 /// Returns NULL only if the JSON itself cannot be represented as a CString
 /// (should not happen, serde_json escapes control characters).
 #[no_mangle]
-pub extern "C" fn stypst_compile_html(source_utf8: *const c_char) -> *mut c_char {
+pub extern "C" fn stypst_compile_html(
+    source_utf8: *const c_char,
+    root_utf8: *const c_char,
+) -> *mut c_char {
     let result = catch_unwind(AssertUnwindSafe(|| {
         if source_utf8.is_null() {
             return error_json("null source pointer");
@@ -239,7 +266,15 @@ pub extern "C" fn stypst_compile_html(source_utf8: *const c_char) -> *mut c_char
             Ok(s) => s.to_owned(),
             Err(_) => return error_json("source is not valid UTF-8"),
         };
-        let (html, diags) = compile_source(text);
+        let root = if root_utf8.is_null() {
+            None
+        } else {
+            match unsafe { CStr::from_ptr(root_utf8) }.to_str() {
+                Ok(s) if !s.is_empty() => Some(std::path::PathBuf::from(s)),
+                _ => None,
+            }
+        };
+        let (html, diags) = compile_source(text, root);
         build_json(html, &diags)
     }));
 
@@ -272,8 +307,14 @@ mod tests {
     use std::ffi::CString;
 
     fn compile(src: &str) -> String {
+        compile_with_root(src, None)
+    }
+
+    fn compile_with_root(src: &str, root: Option<&str>) -> String {
         let c = CString::new(src).unwrap();
-        let ptr = unsafe { stypst_compile_html(c.as_ptr()) };
+        let root_c = root.map(|r| CString::new(r).unwrap());
+        let root_ptr = root_c.as_ref().map_or(ptr::null(), |r| r.as_ptr());
+        let ptr = stypst_compile_html(c.as_ptr(), root_ptr);
         assert!(!ptr.is_null());
         let out = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned();
         unsafe { stypst_free_string(ptr) };
@@ -306,5 +347,33 @@ mod tests {
             diags.iter().any(|d| d["severity"] == "error"),
             "expected at least one error diagnostic: {json}"
         );
+    }
+
+    #[test]
+    fn resolves_relative_imports_from_root() {
+        // 在临时目录写入被导入文件，验证 #import 可以从 root 读取。
+        let dir = std::env::temp_dir().join(format!("stypst-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("defs.typ"), "#let greet(name) = [你好，#name！]").unwrap();
+
+        let src = "#import \"defs.typ\": greet\n\n#greet[STypst]";
+        let json = compile_with_root(src, Some(dir.to_str().unwrap()));
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let html = v["html"].as_str().expect("import should compile: {json}");
+        assert!(html.contains("你好"), "imported content missing: {html}");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn import_escaping_root_is_rejected() {
+        // 根目录外的路径必须被拒绝（沙箱）。
+        let dir = std::env::temp_dir().join(format!("stypst-test-esc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let json = compile_with_root("#import \"../etc/passwd\": x\n\nx", Some(dir.to_str().unwrap()));
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let diags = v["diagnostics"].as_array().unwrap();
+        assert!(!diags.is_empty(), "escape should be diagnosed: {json}");
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
