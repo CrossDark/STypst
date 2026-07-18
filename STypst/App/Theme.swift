@@ -3,7 +3,7 @@ import AppKit
 /// 主题枚举：设置页可选项。rawValue 即 UserDefaults 持久化键值，
 /// 不要随便改，改了等于清空用户已选主题。
 enum AppThemeID: String, CaseIterable, Identifiable, Codable {
-    case californiaCoast   // 加州海岸（原默认：浅白/深灰 + 系统蓝）
+    case californiaCoast   // 加州海岸（默认：浅白/深灰 + 系统蓝）
     case twilightForest    // 暮色森林（米/墨绿 + 琥珀）
     case sakuraBlossom     // 樱粉物语（樱白/暗樱 + 玫红）
     case midnightInk       // 墨夜深蓝（雾白/深空 + 电光蓝）
@@ -32,24 +32,32 @@ enum AppThemeID: String, CaseIterable, Identifiable, Codable {
 
 /// 调色板：所有颜色以 NSColor 表达（动态浅/深色由 dynamic 工厂处理），
 /// 编辑器高亮、SwiftUI 视图、状态栏、预览 CSS 都从这里取值。
+///
+/// 设计原则（去「割裂」感）：
+///   1. 每个主题围绕 1 个主色（accent = keyword = command）展开
+///   2. 只用 3-4 个对比色族：主色 / 暖（红/橙）/ 冷（青/绿）/ 中性灰
+///   3. selection / lineHighlight 都从主色派生，30% / 8% 透明度
+///   4. surface 比 background 略深（亮色模式）/ 略浅（暗色模式），给面板「浮起」感
 struct ThemePalette {
+    // 基础
     let background: NSColor
+    let surface: NSColor          // 面板/侧栏/状态栏底色（比 background 略浮起）
     let text: NSColor
     let mutedText: NSColor
-    let lineHighlight: NSColor
+    let lineHighlight: NSColor    // 当前行
     let invisibles: NSColor
-    let accent: NSColor
-    let selection: NSColor
+    let accent: NSColor           // 主色
+    let selection: NSColor        // 选中区（accent 30%）
 
     // 语法色
-    let keyword: NSColor
-    let command: NSColor
-    let type: NSColor
-    let attribute: NSColor
-    let value: NSColor
-    let number: NSColor
-    let string: NSColor
-    let comment: NSColor
+    let keyword: NSColor          // = accent（同色不同语义）
+    let command: NSColor          // 略浅/略深
+    let type: NSColor             // 紫/靛
+    let attribute: NSColor        // 紫
+    let value: NSColor            // 暖色（橙/金）
+    let number: NSColor           // 冷色（绿/青）
+    let string: NSColor           // 红
+    let comment: NSColor          // 中性灰
 
     // 状态色
     let error: NSColor
@@ -71,29 +79,37 @@ enum ThemePresets {
         }
     }
 
-    // MARK: - 加州海岸（原默认）
+    /// 主色用 alpha 派生 selection/lineHighlight，保证三者同色系。
+    private static func accentOverlay(_ accent: NSColor, _ alpha: CGFloat) -> NSColor {
+        accent.withAlphaComponent(alpha)
+    }
+
+    // MARK: - 加州海岸（默认）
+    // 主色：系统蓝；暖：systemRed/Orange；冷：systemTeal；紫：systemIndigo
     static let californiaCoast = ThemePalette(
-        background: dynamic(.white,
-                            NSColor(srgbRed: 30 / 255, green: 30 / 255, blue: 30 / 255, alpha: 1)),
-        text: dynamic(NSColor(white: 0.1, alpha: 1),
-                      NSColor(srgbRed: 204 / 255, green: 204 / 255, blue: 204 / 255, alpha: 1)),
+        background: dynamic(.white, NSColor(white: 0.118, alpha: 1)),                  // #FFFFFF / #1E1E1E
+        surface:    dynamic(NSColor(white: 0.97, alpha: 1),                           // 浅：微灰浮起
+                            NSColor(white: 0.155, alpha: 1)),                         // 深：#1E1E1E → #282828
+        text: dynamic(NSColor(white: 0.10, alpha: 1),
+                      NSColor(white: 0.90, alpha: 1)),                                 // 浅：黑 / 深：白偏暖
         mutedText: dynamic(NSColor(white: 0, alpha: 0.55),
-                           NSColor(srgbRed: 204 / 255, green: 204 / 255, blue: 204 / 255, alpha: 0.55)),
-        lineHighlight: dynamic(NSColor(white: 0, alpha: 0.05),
-                               NSColor(srgbRed: 204 / 255, green: 204 / 255, blue: 204 / 255, alpha: 0.05)),
+                           NSColor(white: 1, alpha: 0.50)),
+        lineHighlight: dynamic(accentOverlay(.systemBlue, 0.10),
+                               accentOverlay(.systemBlue, 0.18)),
         invisibles: dynamic(NSColor(white: 0, alpha: 0.25),
-                            NSColor(srgbRed: 204 / 255, green: 204 / 255, blue: 204 / 255, alpha: 0.25)),
+                            NSColor(white: 1, alpha: 0.22)),
         accent: .systemBlue,
-        selection: NSColor.systemBlue.withAlphaComponent(0.25),
+        selection: accentOverlay(.systemBlue, 0.30),
         keyword: .systemBlue,
-        command: .systemTeal,
+        command: dynamic(NSColor(srgbRed: 0/255,  green: 150/255, blue: 200/255, alpha: 1),  // 深：青蓝
+                         NSColor(srgbRed: 80/255, green: 200/255, blue: 230/255, alpha: 1)), // 浅：青
         type: .systemIndigo,
         attribute: .systemPurple,
         value: .systemOrange,
-        number: .systemGreen,
+        number: .systemTeal,
         string: .systemRed,
-        comment: dynamic(NSColor(white: 0, alpha: 0.55),
-                         NSColor(srgbRed: 204 / 255, green: 204 / 255, blue: 204 / 255, alpha: 0.55)),
+        comment: dynamic(NSColor(white: 0, alpha: 0.50),
+                         NSColor(white: 1, alpha: 0.45)),
         error: .systemRed,
         warning: .systemOrange,
         linkCSS: "#007AFF",
@@ -101,124 +117,139 @@ enum ThemePresets {
     )
 
     // MARK: - 暮色森林
+    // 主色：琥珀 #C8781E；绿/棕/赭石为同一色族派生的「warm earth」
     static let twilightForest = ThemePalette(
         background: dynamic(
-            NSColor(srgbRed: 245 / 255, green: 240 / 255, blue: 225 / 255, alpha: 1), // 米色
-            NSColor(srgbRed: 22 / 255, green: 33 / 255, blue: 28 / 255, alpha: 1)     // 墨绿
+            NSColor(srgbRed: 245/255, green: 240/255, blue: 225/255, alpha: 1),        // 米
+            NSColor(srgbRed: 22/255,  green: 33/255,  blue: 28/255,  alpha: 1)         // 墨绿
+        ),
+        surface: dynamic(
+            NSColor(srgbRed: 238/255, green: 232/255, blue: 215/255, alpha: 1),        // 浅：稍暗于 bg
+            NSColor(srgbRed: 30/255,  green: 42/255,  blue: 36/255,  alpha: 1)         // 深：稍亮于 bg
         ),
         text: dynamic(
-            NSColor(srgbRed: 38 / 255, green: 50 / 255, blue: 40 / 255, alpha: 1),
-            NSColor(srgbRed: 220 / 255, green: 215 / 255, blue: 195 / 255, alpha: 1)
+            NSColor(srgbRed: 38/255,  green: 50/255,  blue: 40/255,  alpha: 1),
+            NSColor(srgbRed: 230/255, green: 222/255, blue: 200/255, alpha: 1)
         ),
         mutedText: dynamic(
-            NSColor(srgbRed: 38 / 255, green: 50 / 255, blue: 40 / 255, alpha: 0.6),
-            NSColor(srgbRed: 220 / 255, green: 215 / 255, blue: 195 / 255, alpha: 0.6)
+            NSColor(srgbRed: 38/255,  green: 50/255,  blue: 40/255,  alpha: 0.55),
+            NSColor(srgbRed: 230/255, green: 222/255, blue: 200/255, alpha: 0.55)
         ),
         lineHighlight: dynamic(
-            NSColor(white: 0, alpha: 0.04),
-            NSColor(srgbRed: 220 / 255, green: 215 / 255, blue: 195 / 255, alpha: 0.04)
+            NSColor(srgbRed: 200/255, green: 120/255, blue: 30/255, alpha: 0.10),      // 琥珀 10%
+            NSColor(srgbRed: 220/255, green: 160/255, blue: 80/255,  alpha: 0.12)
         ),
         invisibles: dynamic(
-            NSColor(white: 0, alpha: 0.2),
-            NSColor(srgbRed: 220 / 255, green: 215 / 255, blue: 195 / 255, alpha: 0.2)
+            NSColor(srgbRed: 38/255,  green: 50/255,  blue: 40/255,  alpha: 0.25),
+            NSColor(srgbRed: 230/255, green: 222/255, blue: 200/255, alpha: 0.22)
         ),
-        accent: NSColor(srgbRed: 200 / 255, green: 120 / 255, blue: 30 / 255, alpha: 1), // 琥珀
-        selection: NSColor(srgbRed: 200 / 255, green: 120 / 255, blue: 30 / 255, alpha: 0.25),
-        keyword: NSColor(srgbRed: 70 / 255, green: 110 / 255, blue: 50 / 255, alpha: 1),   // 苔色
-        command: NSColor(srgbRed: 110 / 255, green: 140 / 255, blue: 80 / 255, alpha: 1),  // 草绿
-        type: NSColor(srgbRed: 100 / 255, green: 70 / 255, blue: 30 / 255, alpha: 1),      // 棕
-        attribute: NSColor(srgbRed: 150 / 255, green: 100 / 255, blue: 50 / 255, alpha: 1),// 赭石
-        value: NSColor(srgbRed: 180 / 255, green: 60 / 255, blue: 30 / 255, alpha: 1),     // 砖红
-        number: NSColor(srgbRed: 50 / 255, green: 90 / 255, blue: 60 / 255, alpha: 1),     // 深绿
-        string: NSColor(srgbRed: 130 / 255, green: 60 / 255, blue: 30 / 255, alpha: 1),    // 焦糖
+        accent: NSColor(srgbRed: 200/255, green: 120/255, blue: 30/255, alpha: 1),      // 琥珀
+        selection: NSColor(srgbRed: 200/255, green: 120/255, blue: 30/255, alpha: 0.28),
+        keyword: NSColor(srgbRed: 180/255, green: 95/255,  blue: 25/255, alpha: 1),     // 焦糖（深一点的琥珀）
+        command: NSColor(srgbRed: 150/255, green: 90/255,  blue: 35/255, alpha: 1),     // 棕
+        type: NSColor(srgbRed: 95/255,  green: 60/255,  blue: 25/255, alpha: 1),        // 深棕
+        attribute: NSColor(srgbRed: 130/255, green: 85/255,  blue: 40/255, alpha: 1),   // 赭石
+        value: NSColor(srgbRed: 175/255, green: 70/255,  blue: 30/255, alpha: 1),       // 砖红
+        number: NSColor(srgbRed: 60/255,  green: 100/255, blue: 65/255, alpha: 1),      // 深绿
+        string: NSColor(srgbRed: 160/255, green: 70/255,  blue: 40/255, alpha: 1),      // 焦糖红
         comment: dynamic(
-            NSColor(srgbRed: 38 / 255, green: 50 / 255, blue: 40 / 255, alpha: 0.55),
-            NSColor(srgbRed: 220 / 255, green: 215 / 255, blue: 195 / 255, alpha: 0.55)
+            NSColor(srgbRed: 100/255, green: 90/255,  blue: 70/255,  alpha: 0.65),
+            NSColor(srgbRed: 200/255, green: 190/255, blue: 165/255, alpha: 0.55)
         ),
-        error: .systemRed,
-        warning: NSColor(srgbRed: 200 / 255, green: 120 / 255, blue: 30 / 255, alpha: 1),
+        error: NSColor(srgbRed: 195/255, green: 60/255,  blue: 50/255, alpha: 1),
+        warning: NSColor(srgbRed: 210/255, green: 140/255, blue: 40/255, alpha: 1),
         linkCSS: "#B07820",
         linkCSSDark: "#D49646"
     )
 
     // MARK: - 樱粉物语
+    // 主色：玫红 #DC5082；粉/紫/桃/抹茶都从主色扩
     static let sakuraBlossom = ThemePalette(
         background: dynamic(
-            NSColor(srgbRed: 252 / 255, green: 244 / 255, blue: 248 / 255, alpha: 1), // 樱白
-            NSColor(srgbRed: 40 / 255, green: 28 / 255, blue: 38 / 255, alpha: 1)     // 暗樱
+            NSColor(srgbRed: 252/255, green: 244/255, blue: 248/255, alpha: 1),        // 樱白
+            NSColor(srgbRed: 40/255,  green: 28/255,  blue: 38/255,  alpha: 1)         // 暗樱
+        ),
+        surface: dynamic(
+            NSColor(srgbRed: 248/255, green: 238/255, blue: 244/255, alpha: 1),
+            NSColor(srgbRed: 50/255,  green: 36/255,  blue: 48/255,  alpha: 1)
         ),
         text: dynamic(
-            NSColor(srgbRed: 60 / 255, green: 40 / 255, blue: 55 / 255, alpha: 1),
-            NSColor(srgbRed: 245 / 255, green: 230 / 255, blue: 240 / 255, alpha: 1)
+            NSColor(srgbRed: 60/255,  green: 40/255,  blue: 55/255,  alpha: 1),
+            NSColor(srgbRed: 248/255, green: 232/255, blue: 242/255, alpha: 1)
         ),
         mutedText: dynamic(
-            NSColor(srgbRed: 60 / 255, green: 40 / 255, blue: 55 / 255, alpha: 0.6),
-            NSColor(srgbRed: 245 / 255, green: 230 / 255, blue: 240 / 255, alpha: 0.6)
+            NSColor(srgbRed: 60/255,  green: 40/255,  blue: 55/255,  alpha: 0.55),
+            NSColor(srgbRed: 248/255, green: 232/255, blue: 242/255, alpha: 0.55)
         ),
         lineHighlight: dynamic(
-            NSColor(white: 0, alpha: 0.04),
-            NSColor(srgbRed: 245 / 255, green: 230 / 255, blue: 240 / 255, alpha: 0.04)
+            NSColor(srgbRed: 220/255, green: 80/255,  blue: 130/255, alpha: 0.10),     // 玫红 10%
+            NSColor(srgbRed: 230/255, green: 120/255, blue: 160/255, alpha: 0.12)
         ),
         invisibles: dynamic(
-            NSColor(white: 0, alpha: 0.2),
-            NSColor(srgbRed: 245 / 255, green: 230 / 255, blue: 240 / 255, alpha: 0.2)
+            NSColor(srgbRed: 60/255,  green: 40/255,  blue: 55/255,  alpha: 0.25),
+            NSColor(srgbRed: 248/255, green: 232/255, blue: 242/255, alpha: 0.22)
         ),
-        accent: NSColor(srgbRed: 220 / 255, green: 80 / 255, blue: 130 / 255, alpha: 1), // 玫红
-        selection: NSColor(srgbRed: 220 / 255, green: 80 / 255, blue: 130 / 255, alpha: 0.25),
-        keyword: NSColor(srgbRed: 200 / 255, green: 60 / 255, blue: 110 / 255, alpha: 1), // 樱粉
-        command: NSColor(srgbRed: 180 / 255, green: 90 / 255, blue: 140 / 255, alpha: 1),
-        type: NSColor(srgbRed: 150 / 255, green: 70 / 255, blue: 120 / 255, alpha: 1),
-        attribute: NSColor(srgbRed: 200 / 255, green: 130 / 255, blue: 170 / 255, alpha: 1),
-        value: NSColor(srgbRed: 240 / 255, green: 150 / 255, blue: 100 / 255, alpha: 1),  // 杏
-        number: NSColor(srgbRed: 100 / 255, green: 140 / 255, blue: 130 / 255, alpha: 1), // 抹茶
-        string: NSColor(srgbRed: 210 / 255, green: 100 / 255, blue: 90 / 255, alpha: 1),  // 桃
+        accent: NSColor(srgbRed: 220/255, green: 80/255,  blue: 130/255, alpha: 1),     // 玫红
+        selection: NSColor(srgbRed: 220/255, green: 80/255,  blue: 130/255, alpha: 0.28),
+        keyword: NSColor(srgbRed: 205/255, green: 65/255,  blue: 115/255, alpha: 1),    // 樱粉（深一点的玫红）
+        command: NSColor(srgbRed: 185/255, green: 95/255,  blue: 145/255, alpha: 1),    // 紫粉
+        type: NSColor(srgbRed: 150/255, green: 75/255,  blue: 130/255, alpha: 1),      // 紫
+        attribute: NSColor(srgbRed: 200/255, green: 135/255, blue: 175/255, alpha: 1), // 浅紫
+        value: NSColor(srgbRed: 240/255, green: 150/255, blue: 100/255, alpha: 1),     // 杏（暖色点缀）
+        number: NSColor(srgbRed: 100/255, green: 145/255, blue: 130/255, alpha: 1),    // 抹茶
+        string: NSColor(srgbRed: 215/255, green: 100/255, blue: 95/255, alpha: 1),     // 桃红
         comment: dynamic(
-            NSColor(srgbRed: 60 / 255, green: 40 / 255, blue: 55 / 255, alpha: 0.55),
-            NSColor(srgbRed: 245 / 255, green: 230 / 255, blue: 240 / 255, alpha: 0.55)
+            NSColor(srgbRed: 130/255, green: 90/255,  blue: 110/255, alpha: 0.60),
+            NSColor(srgbRed: 220/255, green: 195/255, blue: 210/255, alpha: 0.55)
         ),
-        error: NSColor(srgbRed: 220 / 255, green: 50 / 255, blue: 80 / 255, alpha: 1),
-        warning: NSColor(srgbRed: 240 / 255, green: 150 / 255, blue: 100 / 255, alpha: 1),
+        error: NSColor(srgbRed: 215/255, green: 55/255,  blue: 80/255, alpha: 1),
+        warning: NSColor(srgbRed: 240/255, green: 155/255, blue: 100/255, alpha: 1),
         linkCSS: "#DC5082",
         linkCSSDark: "#F08AAB"
     )
 
     // MARK: - 墨夜深蓝
+    // 主色：电光蓝 #50A0FF；青/金/薄荷/淡紫
     static let midnightInk = ThemePalette(
         background: dynamic(
-            NSColor(srgbRed: 230 / 255, green: 235 / 255, blue: 245 / 255, alpha: 1), // 雾白
-            NSColor(srgbRed: 12 / 255, green: 18 / 255, blue: 32 / 255, alpha: 1)     // 深空
+            NSColor(srgbRed: 230/255, green: 235/255, blue: 245/255, alpha: 1),        // 雾白
+            NSColor(srgbRed: 12/255,  green: 18/255,  blue: 32/255,  alpha: 1)         // 深空
+        ),
+        surface: dynamic(
+            NSColor(srgbRed: 222/255, green: 228/255, blue: 240/255, alpha: 1),
+            NSColor(srgbRed: 18/255,  green: 26/255,  blue: 44/255,  alpha: 1)
         ),
         text: dynamic(
-            NSColor(srgbRed: 30 / 255, green: 40 / 255, blue: 60 / 255, alpha: 1),
-            NSColor(srgbRed: 210 / 255, green: 220 / 255, blue: 240 / 255, alpha: 1)
+            NSColor(srgbRed: 30/255,  green: 40/255,  blue: 60/255,  alpha: 1),
+            NSColor(srgbRed: 220/255, green: 228/255, blue: 245/255, alpha: 1)
         ),
         mutedText: dynamic(
-            NSColor(srgbRed: 30 / 255, green: 40 / 255, blue: 60 / 255, alpha: 0.6),
-            NSColor(srgbRed: 210 / 255, green: 220 / 255, blue: 240 / 255, alpha: 0.6)
+            NSColor(srgbRed: 30/255,  green: 40/255,  blue: 60/255,  alpha: 0.55),
+            NSColor(srgbRed: 220/255, green: 228/255, blue: 245/255, alpha: 0.55)
         ),
         lineHighlight: dynamic(
-            NSColor(white: 0, alpha: 0.04),
-            NSColor(srgbRed: 210 / 255, green: 220 / 255, blue: 240 / 255, alpha: 0.04)
+            NSColor(srgbRed: 80/255,  green: 160/255, blue: 255/255, alpha: 0.10),     // 电光蓝 10%
+            NSColor(srgbRed: 100/255, green: 180/255, blue: 255/255, alpha: 0.15)
         ),
         invisibles: dynamic(
-            NSColor(white: 0, alpha: 0.2),
-            NSColor(srgbRed: 210 / 255, green: 220 / 255, blue: 240 / 255, alpha: 0.2)
+            NSColor(srgbRed: 30/255,  green: 40/255,  blue: 60/255,  alpha: 0.25),
+            NSColor(srgbRed: 220/255, green: 228/255, blue: 245/255, alpha: 0.22)
         ),
-        accent: NSColor(srgbRed: 80 / 255, green: 160 / 255, blue: 255 / 255, alpha: 1),  // 电光蓝
-        selection: NSColor(srgbRed: 80 / 255, green: 160 / 255, blue: 255 / 255, alpha: 0.3),
-        keyword: NSColor(srgbRed: 80 / 255, green: 160 / 255, blue: 255 / 255, alpha: 1),
-        command: NSColor(srgbRed: 120 / 255, green: 200 / 255, blue: 220 / 255, alpha: 1), // 青
-        type: NSColor(srgbRed: 150 / 255, green: 130 / 255, blue: 240 / 255, alpha: 1),   // 淡紫
-        attribute: NSColor(srgbRed: 200 / 255, green: 130 / 255, blue: 240 / 255, alpha: 1),
-        value: NSColor(srgbRed: 255 / 255, green: 180 / 255, blue: 100 / 255, alpha: 1),  // 金
-        number: NSColor(srgbRed: 100 / 255, green: 220 / 255, blue: 180 / 255, alpha: 1), // 薄荷
-        string: NSColor(srgbRed: 255 / 255, green: 130 / 255, blue: 160 / 255, alpha: 1), // 粉
+        accent: NSColor(srgbRed: 80/255,  green: 160/255, blue: 255/255, alpha: 1),   // 电光蓝
+        selection: NSColor(srgbRed: 80/255,  green: 160/255, blue: 255/255, alpha: 0.30),
+        keyword: NSColor(srgbRed: 100/255, green: 180/255, blue: 255/255, alpha: 1),   // 亮蓝
+        command: NSColor(srgbRed: 120/255, green: 200/255, blue: 220/255, alpha: 1),   // 青
+        type: NSColor(srgbRed: 165/255, green: 140/255, blue: 240/255, alpha: 1),      // 淡紫
+        attribute: NSColor(srgbRed: 200/255, green: 130/255, blue: 240/255, alpha: 1), // 紫
+        value: NSColor(srgbRed: 255/255, green: 195/255, blue: 110/255, alpha: 1),    // 金
+        number: NSColor(srgbRed: 100/255, green: 220/255, blue: 180/255, alpha: 1),    // 薄荷
+        string: NSColor(srgbRed: 255/255, green: 130/255, blue: 160/255, alpha: 1),    // 粉
         comment: dynamic(
-            NSColor(srgbRed: 30 / 255, green: 40 / 255, blue: 60 / 255, alpha: 0.55),
-            NSColor(srgbRed: 210 / 255, green: 220 / 255, blue: 240 / 255, alpha: 0.55)
+            NSColor(srgbRed: 80/255,  green: 100/255, blue: 130/255, alpha: 0.60),
+            NSColor(srgbRed: 180/255, green: 200/255, blue: 225/255, alpha: 0.55)
         ),
-        error: NSColor(srgbRed: 255 / 255, green: 100 / 255, blue: 120 / 255, alpha: 1),
-        warning: NSColor(srgbRed: 255 / 255, green: 180 / 255, blue: 100 / 255, alpha: 1),
+        error: NSColor(srgbRed: 255/255, green: 110/255, blue: 130/255, alpha: 1),
+        warning: NSColor(srgbRed: 255/255, green: 195/255, blue: 110/255, alpha: 1),
         linkCSS: "#50A0FF",
         linkCSSDark: "#7AB8FF"
     )

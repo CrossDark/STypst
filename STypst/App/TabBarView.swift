@@ -4,6 +4,7 @@ import SwiftUI
 /// 末尾「+」新建文档。背景使用液态玻璃。
 struct TabBarView: View {
     @ObservedObject var workspace: WorkspaceState
+    @Environment(\.appTheme) private var theme
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -33,7 +34,7 @@ struct TabBarView: View {
             .padding(.horizontal, 4)
         }
         .frame(height: 30)
-        .background(GlassBackground())
+        .background(theme.surfaceColor)
     }
 }
 

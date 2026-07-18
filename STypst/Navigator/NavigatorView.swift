@@ -4,6 +4,7 @@ import SwiftUI
 struct NavigatorView: View {
     @ObservedObject var workspace: WorkspaceState
     @ObservedObject var fileTree: FileTreeModel
+    @Environment(\.appTheme) private var theme
 
     /// List 选中项（值为节点的 url.path）。用 selection 驱动打开文件，
     /// 比在 List/OutlineGroup 行上使用 onTapGesture 可靠（行点击会被 List 的选择机制吞掉）。
@@ -56,7 +57,7 @@ struct NavigatorView: View {
                 }
             }
         }
-        .background(GlassBackground()) // 液态玻璃（macOS 26+，低版本回退混色材质）
+        .background(theme.surfaceColor) // 与编辑区同一色族，告别玻璃材质断层
     }
 
     /// 选中变化时打开可编辑的文本文件（目录与不可编辑类型忽略）。

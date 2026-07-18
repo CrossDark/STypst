@@ -50,6 +50,6 @@ struct PreviewView: View {
             .padding(.vertical, 6)
         }
         .frame(height: 96)
-        .background(GlassBackground())
+        .background(theme.surfaceColor)
     }
 }

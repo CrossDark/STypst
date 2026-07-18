@@ -157,7 +157,7 @@ struct GitPanelView: View {
                 .padding(8)
             }
         }
-        .background(GlassBackground()) // 液态玻璃（macOS 26+，低版本回退混色材质）
+        .background(theme.surfaceColor) // 与编辑区同色族，去玻璃材质断层
         .sheet(isPresented: $showingAddRemote) {
             AddRemoteSheet(git: git)
         }

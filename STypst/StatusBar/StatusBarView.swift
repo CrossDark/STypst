@@ -55,6 +55,6 @@ private struct StatusBarContent: View {
         }
         .font(.system(size: 11, design: .monospaced))
         .padding(.horizontal, 10)
-        .background(GlassBackground()) // 液态玻璃状态栏
+        .background(theme.surfaceColor)
     }
 }

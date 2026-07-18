@@ -32,6 +32,8 @@ extension EnvironmentValues {
 
 extension ThemePalette {
     var backgroundColor: Color { Color(nsColor: background) }
+    /// 面板/侧栏/状态栏底色，比 background 略浮起，让 chrome 不与编辑区糊在一起。
+    var surfaceColor: Color { Color(nsColor: surface) }
     var textColor: Color { Color(nsColor: text) }
     var mutedColor: Color { Color(nsColor: mutedText) }
     var accentColor: Color { Color(nsColor: accent) }
