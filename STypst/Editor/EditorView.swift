@@ -61,31 +61,29 @@ struct EditorView: View {
 
     /// 把 ThemePalette 转为 CodeEditSourceEditor 需要的 EditorTheme。
     ///
-    /// All colors are resolved into the sRGB color space on access: CodeEditSourceEditor's
-    /// `MinimapView.setTheme` calls `-[NSColor brightnessComponent]`, which throws on
-    /// catalog/semantic colors (e.g. `.textBackgroundColor`) and crashes otherwise.
-    /// Computed property so the current appearance is picked up on every evaluation.
+    /// 关键：直接传 dynamic NSColor（不要 `usingColorSpace(.sRGB)` 提前 evaluate）。
+    /// 提前 evaluate 会让 dynamic provider 失去 current appearance context，
+    /// 在外观不匹配时拿到错误分支（亮色模式解析到深色版 → 字色全灰）。
+    /// CodeEditSourceEditor 内部在 apply 颜色时会按 view 的 effectiveAppearance
+    /// 重新解析，所以传 dynamic 是正确的。
     private static func editorTheme(from palette: ThemePalette) -> EditorTheme {
-        func rgb(_ color: NSColor) -> NSColor {
-            color.usingColorSpace(.sRGB) ?? color
-        }
-        return EditorTheme(
-            text: .init(color: rgb(palette.text)),
-            insertionPoint: rgb(palette.accent), // 主题特色：强调色光标
-            invisibles: .init(color: rgb(palette.invisibles)),
-            background: rgb(palette.background),
-            lineHighlight: rgb(palette.lineHighlight),
-            selection: rgb(palette.selection),
-            keywords: .init(color: rgb(palette.keyword)),
-            commands: .init(color: rgb(palette.command)),
-            types: .init(color: rgb(palette.type)),
-            attributes: .init(color: rgb(palette.attribute)),
-            variables: .init(color: rgb(palette.text)),
-            values: .init(color: rgb(palette.value)),
-            numbers: .init(color: rgb(palette.number)),
-            strings: .init(color: rgb(palette.string)),
-            characters: .init(color: rgb(palette.string)),
-            comments: .init(color: rgb(palette.comment), italic: true)
+        EditorTheme(
+            text: .init(color: palette.text),
+            insertionPoint: palette.accent, // 主题特色：强调色光标
+            invisibles: .init(color: palette.invisibles),
+            background: palette.background,
+            lineHighlight: palette.lineHighlight,
+            selection: palette.selection,
+            keywords: .init(color: palette.keyword),
+            commands: .init(color: palette.command),
+            types: .init(color: palette.type),
+            attributes: .init(color: palette.attribute),
+            variables: .init(color: palette.text),
+            values: .init(color: palette.value),
+            numbers: .init(color: palette.number),
+            strings: .init(color: palette.string),
+            characters: .init(color: palette.string),
+            comments: .init(color: palette.comment, italic: true)
         )
     }
 }
