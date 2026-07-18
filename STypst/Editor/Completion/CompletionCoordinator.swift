@@ -74,6 +74,7 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
     /// 文本变化回调：自动触发的入口。
     nonisolated func textViewDidChangeText(controller: TextViewController) {
         Task { @MainActor in
+            NSLog("[STypst][Completion] textViewDidChangeText fired, lang=\(self.fileLanguage), controllerNil=\(self.controller == nil)")
             self.scheduleAutoTrigger()
         }
     }
@@ -95,6 +96,7 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
         let cursor = controller?.textView?.selectionManager.textSelections.first?.range.location ?? 0
         let engine = engineCache[lang] ?? CompletionEngine(language: lang)
         engineCache[lang] = engine
+        NSLog("[STypst][Completion] scheduleAutoTrigger: textLen=\(textSnapshot.count) cursor=\(cursor) lang=\(lang)")
         autoTriggerTask = Task.detached(priority: .userInitiated) { [weak self] in
             try? await Task.sleep(for: .milliseconds(delay))
             guard !Task.isCancelled, let self else { return }
@@ -102,16 +104,22 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
             let (start, prefix, postfixSuffix) = await MainActor.run {
                 self.currentWordAndPostfix(nsText: textSnapshot as NSString, cursor: cursor)
             }
+            NSLog("[STypst][Completion] computed: prefix=\(prefix) postfix=\(postfixSuffix ?? "nil") start=\(start)")
             if let suf = postfixSuffix, !suf.isEmpty {
                 let results = engine.suggest(prefix: prefix, postfixSuffix: suf, fullText: textSnapshot, cursorOffset: cursor)
+                NSLog("[STypst][Completion] postfix path: results=\(results.count)")
                 guard !results.isEmpty else { return }
                 await MainActor.run {
                     self.applySuggestions(results, start: start, end: cursor)
                 }
                 return
             }
-            guard prefix.count >= minPrefix else { return }
+            guard prefix.count >= minPrefix else {
+                NSLog("[STypst][Completion] prefix too short (\(prefix.count) < \(minPrefix)), skip")
+                return
+            }
             let results = engine.suggest(prefix: prefix, fullText: textSnapshot, cursorOffset: cursor)
+            NSLog("[STypst][Completion] suggest path: results=\(results.count) for prefix=\(prefix)")
             guard !results.isEmpty else { return }
             await MainActor.run {
                 self.applySuggestions(results, start: start, end: cursor)
@@ -246,12 +254,19 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
         // 手动触发允许空前缀；自动触发已在外层判过
         guard manual || !prefix.isEmpty || !(postfixSuffix?.isEmpty ?? true) else { return }
         let engine = CompletionEngine(language: fileLanguage)
-        let results = engine.suggest(
-            prefix: prefix,
-            postfixSuffix: postfixSuffix,
-            fullText: textView.string,
-            cursorOffset: cursor
-        )
+        // 手动触发 + 空前缀:把所有语言相关条目列出来(把 # 当作 trigger 也走这条)
+        let results: [CompletionEngine.Suggestion]
+        if manual && prefix.isEmpty && (postfixSuffix?.isEmpty ?? true) {
+            // 用 "#" 触发 engine,让 suggest() 走"列出所有"分支
+            results = engine.suggest(prefix: "#", fullText: textView.string, cursorOffset: cursor)
+        } else {
+            results = engine.suggest(
+                prefix: prefix,
+                postfixSuffix: postfixSuffix,
+                fullText: textView.string,
+                cursorOffset: cursor
+            )
+        }
         prefixStart = start
         prefixEnd = cursor
         suggestions = results

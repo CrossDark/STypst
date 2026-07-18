@@ -18,11 +18,28 @@ final class EditorBridge: TextViewCoordinator, @unchecked Sendable {
     }
 
     /// 程序化载入文本（打开/新建文件时调用），直接更新编辑器视图。
+    ///
+    /// **必须**在 `setText` 之后**强制触发高亮**。原因：
+    /// `TextView.setText` 会替换 NSTextStorage 但不会触发 `didProcessEditing`，
+    /// 而 `setUpHighlighter` 在 `loadView` 期间设置的高亮器是全新的（validSet=空）。
+    /// 后续 `visibleTextChanged` 因 contentSize 边界变化也会触发，但高亮
+    /// provider 的 `getNextRange` 用 `documentSet.intersection(visibleSet)`，
+    /// 首次 layout 之前 visibleSet 可能还没扩展到整个文档 — 结果是
+    /// 整个文件打开后**无任何高亮**，直到用户敲键盘产生第一次 edit。
+    ///
+    /// 用 `controller.language = controller.language` 触发 `didSet`：
+    /// - Swift didSet 不跳过相等赋值
+    /// - `TextViewController.language` didSet 调用 `highlighter?.setLanguage`
+    /// - `setLanguage` 重新跑所有高亮 query
     @MainActor
     func loadText(_ text: String) {
         guard let controller, let textView = controller.textView else { return }
         lastProgrammaticText = text
         textView.setText(text)
+        // 强制高亮：触发 language 的 didSet（即使赋值相同）
+        let lang = controller.language
+        controller.language = lang
+        NSLog("[STypst][EditorBridge] loadText: forced language re-set to \(lang) (\(text.count) chars)")
     }
 
     /// Called once when the editor controller is created (on the main thread).
