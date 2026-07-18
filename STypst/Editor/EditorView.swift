@@ -61,36 +61,41 @@ struct EditorView: View {
 
     /// 把 ThemePalette 转为 CodeEditSourceEditor 需要的 EditorTheme。
     ///
-    /// 颜色处理的两条规则:
-    /// 1. **background 必须用 static func rgb() 提前 evaluate**:CodeEditSourceEditor 的
-    ///    `MinimapView.setTheme` 调 `-[NSColor brightnessComponent]` 判断 light/dark,
-    ///    dynamic NSColor 会抛 NSException 触发 Swift segfault。
-    /// 2. **其他色(text / keyword / string 等)保持 dynamic**:EditorView.body 是
-    ///    SwiftUI view 上下文之外,提前 evaluate 拿不到 effectiveAppearance,
-    ///    会把 light 模式解析成 dark 版(浅色主题下字色全灰)。
-    ///    NSTextStorage 渲染 .foregroundColor 时会按 view effectiveAppearance 重新 evaluate。
+    /// **所有颜色都用 `usingColorSpace(.deviceRGB)` 提前 evaluate**。
+    /// 原因:CodeEditSourceEditor 的 `MinimapView.setTheme` 和
+    /// `ReformattingGuideView.setTheme` 调 `-[NSColor brightnessComponent]` 判断
+    /// light/dark,如果 NSColor 是 dynamic(name:dynamicProvider:)形式,
+    /// brightnessComponent 会抛 NSException 触发 Swift segfault。
+    /// dynamic 在 EditorView.body (static func,非 view 上下文) evaluate 时
+    /// 拿不到 effectiveAppearance,可能拿到错分支(系统默认 darkAqua),
+    /// 但这是亮度比较用,只影响 Minimap 浅/深区分,不影响字色。
+    /// 真正的字色(text / keyword / string)用 NSTextStorage 渲染,
+    /// SwiftUI 视图 mount 后会按 view effectiveAppearance 重新解析 attribute
+    /// (但 NSColor 用 deviceRGB evaluate 后就成 static,不再 dynamic — 字色固定)。
+    ///
+    /// 副作用:字色跟系统外观切换解耦。light 模式永远是 light 版的字色。
+    /// 后面如需更细粒度,可以选"仅 background 静态,其他 dynamic"路径重做。
     private static func editorTheme(from palette: ThemePalette) -> EditorTheme {
-        // 提前 evaluate 静态色（仅给 MinimapView 用）
         func rgb(_ color: NSColor) -> NSColor {
             color.usingColorSpace(.deviceRGB) ?? color
         }
         return EditorTheme(
-            text: .init(color: palette.text),  // dynamic — render 时按 view appearance 解析
-            insertionPoint: palette.accent,
-            invisibles: .init(color: palette.invisibles),
-            background: rgb(palette.background),  // static — MinimapView 不会踩
-            lineHighlight: palette.lineHighlight,
-            selection: palette.selection,
-            keywords: .init(color: palette.keyword),
-            commands: .init(color: palette.command),
-            types: .init(color: palette.type),
-            attributes: .init(color: palette.attribute),
-            variables: .init(color: palette.text),
-            values: .init(color: palette.value),
-            numbers: .init(color: palette.number),
-            strings: .init(color: palette.string),
-            characters: .init(color: palette.string),
-            comments: .init(color: palette.comment, italic: true)
+            text: .init(color: rgb(palette.text)),
+            insertionPoint: rgb(palette.accent),
+            invisibles: .init(color: rgb(palette.invisibles)),
+            background: rgb(palette.background),
+            lineHighlight: rgb(palette.lineHighlight),
+            selection: rgb(palette.selection),
+            keywords: .init(color: rgb(palette.keyword)),
+            commands: .init(color: rgb(palette.command)),
+            types: .init(color: rgb(palette.type)),
+            attributes: .init(color: rgb(palette.attribute)),
+            variables: .init(color: rgb(palette.text)),
+            values: .init(color: rgb(palette.value)),
+            numbers: .init(color: rgb(palette.number)),
+            strings: .init(color: rgb(palette.string)),
+            characters: .init(color: rgb(palette.string)),
+            comments: .init(color: rgb(palette.comment), italic: true)
         )
     }
 }
