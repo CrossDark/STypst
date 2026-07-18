@@ -61,6 +61,42 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            // MARK: - Typst 引擎
+            Section("Typst 引擎") {
+                Picker("后端", selection: Binding(
+                    get: {
+                        let raw = UserDefaults.standard.string(forKey: "typstBackend") ?? TypstCompiler.Mode.auto.rawValue
+                        return TypstCompiler.Mode(rawValue: raw) ?? .auto
+                    },
+                    set: { TypstCompiler.setMode($0) }
+                )) {
+                    Text("自动（推荐）").tag(TypstCompiler.Mode.auto)
+                    Text("Embedded（app 内嵌）").tag(TypstCompiler.Mode.embedded)
+                    Text("Local（系统 typst CLI）").tag(TypstCompiler.Mode.local)
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                if TypstCompiler.localAvailable {
+                    Label {
+                        Text("已检测：\(TypstCompiler.localPath ?? "?") (v\(TypstCompiler.localVersion ?? "?"))")
+                    } icon: {
+                        Image(systemName: "checkmark.seal.fill")
+                            .foregroundStyle(themeManager.palette.accentColor)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                } else {
+                    Label {
+                        Text("未检测到本地 typst（brew install typst）")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle")
+                            .foregroundStyle(themeManager.palette.warningColor)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+            }
+
             // MARK: - 预览
             Section("预览") {
                 Toggle("编辑器与预览同步滚动", isOn: $syncScrollEnabled)

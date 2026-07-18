@@ -6,6 +6,11 @@ struct STypstApp: App {
     @StateObject private var workspace = WorkspaceState()
     @StateObject private var themeManager = ThemeManager()
 
+    init() {
+        // 启动时探测 typst 位置 + 读 UserDefaults 决定 backend
+        TypstCompiler.detect()
+    }
+
     var body: some Scene {
         WindowGroup {
             MainWindowView()
