@@ -1,4 +1,4 @@
-#set page(width: 15cm, margin: 2cm)
+
 #set text(size: 12pt)
 
 = STypst 冒烟测试
