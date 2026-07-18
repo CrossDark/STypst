@@ -44,11 +44,11 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
         }
         set { UserDefaults.standard.set(newValue, forKey: "completionAutoTriggerMinPrefix") }
     }
-    /// 自动触发的防抖延迟（ms，默认 350）
+    /// 自动触发的防抖延迟（ms，默认 150 — PyCharm 风格"几乎即时"）
     static var autoTriggerDelayMs: Int {
         get {
             let v = UserDefaults.standard.integer(forKey: "completionAutoTriggerDelayMs")
-            return v == 0 ? 350 : v
+            return v == 0 ? 150 : v
         }
         set { UserDefaults.standard.set(newValue, forKey: "completionAutoTriggerDelayMs") }
     }
@@ -85,15 +85,52 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
         // 用户手动开了弹窗就不自动重弹（避免抖动）
         guard popover?.isShown != true else { return }
         guard Self.autoTriggerEnabled else { return }
-        // 弹窗开着就别自动开
         cancelAutoTrigger()
         let delay = Self.autoTriggerDelayMs
         let minPrefix = Self.autoTriggerMinPrefix
-        autoTriggerTask = Task { @MainActor [weak self] in
+        // 性能:把 suggest 放到后台线程(compute-heavy),showPopover 回主线程
+        // Engine 是 struct + cached,Sendable 假设成立(纯函数)
+        let lang = fileLanguage
+        let textSnapshot: String = controller?.textView?.string ?? ""
+        let cursor = controller?.textView?.selectionManager.textSelections.first?.range.location ?? 0
+        let engine = engineCache[lang] ?? CompletionEngine(language: lang)
+        engineCache[lang] = engine
+        autoTriggerTask = Task.detached(priority: .userInitiated) { [weak self] in
             try? await Task.sleep(for: .milliseconds(delay))
             guard !Task.isCancelled, let self else { return }
-            await MainActor.run { self.tryAutoShow(minPrefix: minPrefix) }
+            // background thread: 跑 suggest(cache 命中时 < 1ms)
+            let (start, prefix, postfixSuffix) = await MainActor.run {
+                self.currentWordAndPostfix(nsText: textSnapshot as NSString, cursor: cursor)
+            }
+            if let suf = postfixSuffix, !suf.isEmpty {
+                let results = engine.suggest(prefix: prefix, postfixSuffix: suf, fullText: textSnapshot, cursorOffset: cursor)
+                guard !results.isEmpty else { return }
+                await MainActor.run {
+                    self.applySuggestions(results, start: start, end: cursor)
+                }
+                return
+            }
+            guard prefix.count >= minPrefix else { return }
+            let results = engine.suggest(prefix: prefix, fullText: textSnapshot, cursorOffset: cursor)
+            guard !results.isEmpty else { return }
+            await MainActor.run {
+                self.applySuggestions(results, start: start, end: cursor)
+            }
         }
+    }
+
+    /// 共享 engine 实例(避免每次 keypress 重建 + 重算 cached entries/regex)
+    private var engineCache: [FileLanguage: CompletionEngine] = [:]
+
+    @MainActor
+    private func applySuggestions(_ results: [CompletionEngine.Suggestion], start: Int, end: Int) {
+        guard let textView = controller?.textView else { return }
+        guard popover?.isShown != true else { return }
+        prefixStart = start
+        prefixEnd = end
+        suggestions = results
+        currentIndex = 0
+        showPopover(textView: textView, cursor: end)
     }
 
     @MainActor

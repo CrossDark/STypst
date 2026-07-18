@@ -58,6 +58,17 @@ struct CompletionEngine {
 
     let language: FileLanguage
 
+    // 性能:static 缓存在 type 层(每个 language 一次,所有 engine 实例共享)
+    private static let wordRegex: NSRegularExpression? = {
+        try? NSRegularExpression(pattern: #"[A-Za-z_][A-Za-z0-9_\-]{2,}"#)
+    }()
+    private static let typstStaticEntries: [StaticEntry] = typstEntries
+    private static let markdownStaticEntries: [StaticEntry] = markdownEntries
+    private static let typstCachedSnippets: [Snippet] = typstSnippets
+    private static let markdownCachedSnippets: [Snippet] = markdownSnippets
+    private static let typstCachedPostfix: [PostfixRule] = typstPostfix
+    private static let markdownCachedPostfix: [PostfixRule] = markdownPostfix
+
     /// 找补全。
     ///
     /// - Parameters:
@@ -237,8 +248,7 @@ struct CompletionEngine {
     private func extractWords(from text: String) -> [String] {
         var words: [String] = []
         var seen = Set<String>()
-        let pattern = #"[A-Za-z_][A-Za-z0-9_\-]{2,}"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        guard let regex = Self.wordRegex else { return [] }
         let range = NSRange(text.startIndex..., in: text)
         regex.enumerateMatches(in: text, range: range) { match, _, _ in
             guard let r = match?.range, let swiftRange = Range(r, in: text) else { return }
@@ -253,12 +263,9 @@ struct CompletionEngine {
     /// 按当前文件 language 给出不同的补全集合。
     private var staticEntries: [StaticEntry] {
         switch language {
-        case .typst:
-            return typstEntries
-        case .markdown:
-            return markdownEntries
-        case .wikidot, .plain:
-            return typstEntries + markdownEntries
+        case .typst:    return Self.typstStaticEntries
+        case .markdown: return Self.markdownStaticEntries
+        case .wikidot, .plain: return Self.typstStaticEntries + Self.markdownStaticEntries
         }
     }
 
@@ -347,28 +354,21 @@ struct CompletionEngine {
 
     private var snippets: [Snippet] {
         switch language {
-        case .typst:
-            return typstSnippets
-        case .markdown:
-            return markdownSnippets
-        case .wikidot, .plain:
-            return typstSnippets + markdownSnippets
+        case .typst:    return Self.typstCachedSnippets
+        case .markdown: return Self.markdownCachedSnippets
+        case .wikidot, .plain: return Self.typstCachedSnippets + Self.markdownCachedSnippets
         }
     }
-
     private var postfixRules: [PostfixRule] {
         switch language {
-        case .typst:
-            return typstPostfix
-        case .markdown:
-            return markdownPostfix
-        case .wikidot, .plain:
-            return typstPostfix + markdownPostfix
+        case .typst:    return Self.typstCachedPostfix
+        case .markdown: return Self.markdownCachedPostfix
+        case .wikidot, .plain: return Self.typstCachedPostfix + Self.markdownCachedPostfix
         }
     }
 
     /// Typst 关键字 / 常用函数 / 模块。
-    private let typstEntries: [StaticEntry] = [
+    private static let typstEntries: [StaticEntry] = [
         // 控制流
         .init(text: "let", kind: .keyword, detail: "绑定变量", documentation: "let x = expr"),
         .init(text: "if", kind: .keyword, detail: "条件", documentation: "if cond { ... }"),
@@ -433,7 +433,7 @@ struct CompletionEngine {
     ]
 
     /// Markdown 行内 / 块级语法。
-    private let markdownEntries: [StaticEntry] = [
+    private static let markdownEntries: [StaticEntry] = [
         .init(text: "#", kind: .keyword, detail: "标题（H1-H6）", documentation: "# Heading"),
         .init(text: "##", kind: .keyword, detail: "H2", documentation: "## Heading"),
         .init(text: "###", kind: .keyword, detail: "H3", documentation: "### Heading"),
@@ -452,7 +452,7 @@ struct CompletionEngine {
 
     // MARK: - Snippet（`|` 标光标；`${name}` 标首个光标 + 选中；`$END$` 标末尾光标）
 
-    private let typstSnippets: [Snippet] = [
+    private static let typstSnippets: [Snippet] = [
         .init(trigger: "if", body: "if ${cond} {\n  $END$\n}", detail: "if 块", documentation: "if cond { ... }"),
         .init(trigger: "ife", body: "if ${cond} {\n  $END$\n} else {\n  \n}", detail: "if-else 块", documentation: "if cond { ... } else { ... }"),
         .init(trigger: "for", body: "for ${x} in ${items} {\n  $END$\n}", detail: "for 循环", documentation: "for x in items { ... }"),
@@ -462,7 +462,7 @@ struct CompletionEngine {
         .init(trigger: "head", body: "heading(level: ${1})[${title}]", detail: "标题", documentation: "heading[Title]"),
     ]
 
-    private let markdownSnippets: [Snippet] = [
+    private static let markdownSnippets: [Snippet] = [
         .init(trigger: "code", body: "```${lang}\n$END$\n```", detail: "代码块", documentation: "```lang\\n\\n```"),
         .init(trigger: "table", body: "| ${col1} | ${col2} |\n| --- | --- |\n| $END$ |  |", detail: "表格", documentation: "| A | B |\\n| --- | --- |"),
         .init(trigger: "task", body: "- [ ] $END$", detail: "任务项", documentation: "- [ ] todo"),
@@ -470,7 +470,7 @@ struct CompletionEngine {
 
     // MARK: - Postfix（输入 word.if 触发）
 
-    private let typstPostfix: [PostfixRule] = [
+    private static let typstPostfix: [PostfixRule] = [
         .init(trigger: "if", aliases: [],
               body: "if ${cond} {\n  ${word}\n  $END$\n}",
               detail: "if 块（postfix）",
@@ -493,5 +493,5 @@ struct CompletionEngine {
               documentation: "return word"),
     ]
 
-    private let markdownPostfix: [PostfixRule] = []
+    private static let markdownPostfix: [PostfixRule] = []
 }
