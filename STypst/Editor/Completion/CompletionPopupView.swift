@@ -78,6 +78,7 @@ struct CompletionPopupView: View {
         case .keyword: return "key"
         case .function: return "function"
         case .module: return "shippingbox"
+        case .snippet: return "chevron.left.forwardslash.chevron.right"
         }
     }
 }

@@ -61,6 +61,39 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            // MARK: - 代码补全
+            Section("代码补全") {
+                Toggle("自动触发（停顿后弹出）", isOn: Binding(
+                    get: { CompletionCoordinator.autoTriggerEnabled },
+                    set: { CompletionCoordinator.autoTriggerEnabled = $0 }
+                ))
+                Stepper(value: Binding(
+                    get: { CompletionCoordinator.autoTriggerMinPrefix },
+                    set: { CompletionCoordinator.autoTriggerMinPrefix = $0 }
+                ), in: 1...6) {
+                    HStack {
+                        Text("最小前缀长度")
+                        Spacer()
+                        Text("\(CompletionCoordinator.autoTriggerMinPrefix) 字符")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Stepper(value: Binding(
+                    get: { CompletionCoordinator.autoTriggerDelayMs },
+                    set: { CompletionCoordinator.autoTriggerDelayMs = $0 }
+                ), in: 100...1000, step: 50) {
+                    HStack {
+                        Text("停顿延迟")
+                        Spacer()
+                        Text("\(CompletionCoordinator.autoTriggerDelayMs) ms")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Text("提示：Ctrl+Space 仍可随时手动触发，与自动触发并存。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             // MARK: - Typst 引擎
             Section("Typst 引擎") {
                 Picker("后端", selection: Binding(

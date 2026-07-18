@@ -1,19 +1,18 @@
 import AppKit
 import CodeEditSourceEditor
+import CodeEditTextView
 import Combine
 import SwiftUI
 
-/// TextViewCoordinator：监听 Ctrl+Space 弹补全，处理方向键 / Tab / Enter / Esc。
+/// TextViewCoordinator：v2 加了自动触发。
 ///
-/// 思路：
-/// - prepareCoordinator 拿到 controller，挂 NSEvent 本地监听（只在该 textView 聚焦时触发）
-/// - 弹出 NSPopover 定位到光标下
-/// - 弹窗 SwiftUI 视图用 @ObservedObject 接本 coordinator，状态自动同步
-/// - 方向键 / Tab / Enter / Esc 在 NSEvent 监听里拦截，弹窗关闭时解监听
+/// 触发路径两条：
+/// - 自动：textViewDidChangeText 后防抖 N ms，prefix >= 2 时弹
+/// - 手动：Ctrl+Space（立即弹，强制覆盖自动）
 ///
-/// TextViewCoordinator 协议没有 @MainActor，但 TextView 的修改必须在主线程。
-/// 把这个类也标 @MainActor，Swift 6 编译器要求 protocol 方法 nonisolated，
-/// 所以关键入口（prepareCoordinator / destroy）加 nonisolated + 内部 dispatch 回主。
+/// 弹窗打开时：↑↓ 切、Tab/Enter 接受、Esc 关闭。
+/// 接受：textStorage.replaceCharacters 替换当前 word；
+/// snippet 插入后光标跳到 `|` 标记处（去除 `|` 字符）。
 final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObject, @unchecked Sendable {
     @MainActor @Published var currentIndex: Int = 0
     @MainActor @Published var suggestions: [CompletionEngine.Suggestion] = []
@@ -26,6 +25,33 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
     /// 当前 word 在 textView.string 里的 [start, end)
     private var prefixStart: Int = 0
     private var prefixEnd: Int = 0
+    /// 自动触发的防抖 task
+    private var autoTriggerTask: Task<Void, Never>?
+
+    /// 自动触发是否开（UserDefaults 持久化，默认开）
+    static var autoTriggerEnabled: Bool {
+        get {
+            if UserDefaults.standard.object(forKey: "completionAutoTrigger") == nil { return true }
+            return UserDefaults.standard.bool(forKey: "completionAutoTrigger")
+        }
+        set { UserDefaults.standard.set(newValue, forKey: "completionAutoTrigger") }
+    }
+    /// 自动触发的最小前缀长度（默认 2）
+    static var autoTriggerMinPrefix: Int {
+        get {
+            let v = UserDefaults.standard.integer(forKey: "completionAutoTriggerMinPrefix")
+            return v == 0 ? 2 : v
+        }
+        set { UserDefaults.standard.set(newValue, forKey: "completionAutoTriggerMinPrefix") }
+    }
+    /// 自动触发的防抖延迟（ms，默认 350）
+    static var autoTriggerDelayMs: Int {
+        get {
+            let v = UserDefaults.standard.integer(forKey: "completionAutoTriggerDelayMs")
+            return v == 0 ? 350 : v
+        }
+        set { UserDefaults.standard.set(newValue, forKey: "completionAutoTriggerDelayMs") }
+    }
 
     // MARK: - TextViewCoordinator（协议要求 nonisolated）
 
@@ -38,10 +64,64 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
 
     nonisolated func destroy() {
         Task { @MainActor in
+            self.cancelAutoTrigger()
             self.removeKeyMonitor()
             self.dismissPopover()
             self.controller = nil
         }
+    }
+
+    /// 文本变化回调：自动触发的入口。
+    nonisolated func textViewDidChangeText(controller: TextViewController) {
+        Task { @MainActor in
+            self.scheduleAutoTrigger()
+        }
+    }
+
+    // MARK: - 自动触发
+
+    @MainActor
+    private func scheduleAutoTrigger() {
+        // 用户手动开了弹窗就不自动重弹（避免抖动）
+        guard popover?.isShown != true else { return }
+        guard Self.autoTriggerEnabled else { return }
+        // 弹窗开着就别自动开
+        cancelAutoTrigger()
+        let delay = Self.autoTriggerDelayMs
+        let minPrefix = Self.autoTriggerMinPrefix
+        autoTriggerTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(delay))
+            guard !Task.isCancelled, let self else { return }
+            await MainActor.run { self.tryAutoShow(minPrefix: minPrefix) }
+        }
+    }
+
+    @MainActor
+    private func cancelAutoTrigger() {
+        autoTriggerTask?.cancel()
+        autoTriggerTask = nil
+    }
+
+    @MainActor
+    private func tryAutoShow(minPrefix: Int) {
+        // 弹窗已开 / 无 controller / 弹窗正在关 → 跳过
+        guard popover?.isShown != true, let controller, let textView = controller.textView else { return }
+        let cursor = textView.selectionManager.textSelections.first?.range.location ?? 0
+        let nsText = textView.string as NSString
+        guard cursor > 0, cursor <= nsText.length else { return }
+        // 找当前 word
+        let (start, prefix) = currentWordPrefix(nsText: nsText, cursor: cursor)
+        guard prefix.count >= minPrefix else { return }
+        // 算补全
+        let engine = CompletionEngine(language: fileLanguage)
+        let results = engine.suggest(prefix: prefix, fullText: textView.string, cursorOffset: cursor)
+        guard !results.isEmpty else { return }
+        // 落到和手动 show 一样的逻辑
+        prefixStart = start
+        prefixEnd = cursor
+        suggestions = results
+        currentIndex = 0
+        showPopover(textView: textView, cursor: cursor)
     }
 
     // MARK: - 键盘监听
@@ -51,7 +131,6 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
         guard eventMonitor == nil else { return }
         eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
-            // 只在当前 textView 聚焦时处理
             guard let tv = self.controller?.textView,
                   NSApp.keyWindow?.firstResponder === tv else { return event }
             return self.handleKey(event)
@@ -66,22 +145,22 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
         }
     }
 
-    /// 处理一个 keyDown event：可能吞掉（return nil），也可能放行（return event）。
     @MainActor
     private func handleKey(_ event: NSEvent) -> NSEvent? {
         let popoverOpen = popover?.isShown == true
 
         // Ctrl+Space：开/关补全
         if event.keyCode == 49 /* Space */, event.modifierFlags.contains(.control) {
+            cancelAutoTrigger()
             if popoverOpen {
                 dismissPopover()
             } else {
-                showCompletion()
+                showCompletion(manual: true)
             }
-            return nil  // 阻止系统弹 emoji picker
+            return nil
         }
 
-        // 弹窗打开时，方向键 / Tab / Enter / Esc 被拦截
+        // 弹窗打开时拦截方向键 / Tab / Enter / Esc
         if popoverOpen {
             switch event.keyCode {
             case 125 /* Down */:
@@ -109,45 +188,37 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
     // MARK: - 弹窗
 
     @MainActor
-    private func showCompletion() {
-        guard let controller, let textView = controller.textView else { return }
-
-        // 1. 找当前光标前的 word
-        let cursor = textView.selectionManager.textSelections.first?.range.location
-            ?? textView.documentRange.location
+    private func showCompletion(manual: Bool = false) {
+        guard let textView = controller?.textView else { return }
+        let cursor = textView.selectionManager.textSelections.first?.range.location ?? 0
         let nsText = textView.string as NSString
-        guard cursor > 0, cursor <= nsText.length else { return }
-
-        var start = cursor
-        let charset = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-"))
-        while start > 0 {
-            let prev = nsText.substring(with: NSRange(location: start - 1, length: 1))
-            if prev.rangeOfCharacter(from: charset.inverted) != nil { break }
-            start -= 1
+        guard cursor <= nsText.length else { return }
+        let (start, prefix) = currentWordPrefix(nsText: nsText, cursor: cursor)
+        // 手动触发允许空前缀；自动触发已在外层判过
+        guard manual || !prefix.isEmpty else { return }
+        if prefix.isEmpty {
+            // 手动 + 空前缀：仍用此位置的 prefix 为空跑补全，但结果通常会空
         }
-        let prefix = nsText.substring(with: NSRange(location: start, length: cursor - start))
-        guard !prefix.isEmpty else { return }   // 空前缀不补全
-
+        let engine = CompletionEngine(language: fileLanguage)
+        let results = engine.suggest(prefix: prefix, fullText: textView.string, cursorOffset: cursor)
         prefixStart = start
         prefixEnd = cursor
-
-        // 2. 算补全
-        let engine = CompletionEngine(language: fileLanguage)
-        suggestions = engine.suggest(prefix: prefix, fullText: textView.string, cursorOffset: cursor)
+        suggestions = results
         currentIndex = 0
-        guard !suggestions.isEmpty else { return }
+        guard !results.isEmpty else { return }
+        showPopover(textView: textView, cursor: cursor)
+    }
 
-        // 3. 弹 NSPopover 定位到光标下
+    /// 共享的 popover 创建 + 位置逻辑
+    @MainActor
+    private func showPopover(textView: TextView, cursor: Int) {
         let caret = textView.layoutManager.rectForOffset(cursor) ?? .zero
         let popover = NSPopover()
         popover.behavior = .transient
         popover.contentSize = NSSize(width: 280, height: 240)
-
         let host = NSHostingController(rootView: CompletionPopupView(coordinator: self))
         popover.contentViewController = host
         self.popover = popover
-
-        // textView 自己的坐标系 → window 坐标系
         let positioningRect = NSRect(
             x: caret.origin.x,
             y: caret.origin.y + caret.height,
@@ -167,6 +238,8 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
         currentIndex = 0
     }
 
+    // MARK: - 接受
+
     @MainActor
     private func acceptCurrent() {
         guard !suggestions.isEmpty else { return }
@@ -174,29 +247,52 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
         accept(suggestions[idx])
     }
 
-    /// 暴露给 popup 的 onTapGesture。internal 以便跨文件访问。
     @MainActor
     func accept(_ s: CompletionEngine.Suggestion) {
-        guard let controller, let textView = controller.textView else { return }
-        // 1. 选区移到 prefixStart..prefixEnd
+        guard let textView = controller?.textView else { return }
         let replaceRange = NSRange(location: prefixStart, length: prefixEnd - prefixStart)
         textView.selectionManager.setSelectedRange(replaceRange)
-        // 2. 用 textStorage 替换（保留 attributes / undo 走 NSTextStorage 标准路径）
-        let storage = textView.textStorage
-        if let storage {
+
+        // Snippet 展开：body 里的 `|` 标记是光标要去的位置（去掉 `|`）
+        var insertText = s.text
+        var insertCursorOffset: Int = (insertText as NSString).length  // 默认末尾
+        if s.kind == .snippet, let pipeIdx = insertText.firstIndex(of: "|") {
+            insertCursorOffset = insertText.distance(from: insertText.startIndex, to: pipeIdx)
+            insertText.remove(at: pipeIdx)
+        } else if let offset = s.cursorOffset {
+            insertCursorOffset = offset
+        }
+
+        // textStorage 替换（保留 attributes / undo 走 NSTextStorage 标准路径）
+        if let storage = textView.textStorage {
             storage.beginEditing()
-            storage.replaceCharacters(in: replaceRange, with: s.text)
+            storage.replaceCharacters(in: replaceRange, with: insertText)
             storage.endEditing()
         } else {
-            // 兜底：整个 string 替换
             let ns = textView.string as NSString
-            let new = ns.replacingCharacters(in: replaceRange, with: s.text)
+            let new = ns.replacingCharacters(in: replaceRange, with: insertText)
             textView.string = new
         }
-        // 3. 把光标放到新插入文本末尾
-        let newCursor = prefixStart + (s.text as NSString).length
+
+        // 光标跳到目标位置
+        let newCursor = prefixStart + insertCursorOffset
         textView.selectionManager.setSelectedRange(NSRange(location: newCursor, length: 0))
-        // 4. 关闭弹窗
         dismissPopover()
+    }
+
+    // MARK: - 辅助
+
+    /// 给定 textView 文本和光标位置，返回 (word 起始 offset, word 内容)。
+    @MainActor
+    private func currentWordPrefix(nsText: NSString, cursor: Int) -> (Int, String) {
+        var start = cursor
+        let charset = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-"))
+        while start > 0 {
+            let prev = nsText.substring(with: NSRange(location: start - 1, length: 1))
+            if prev.rangeOfCharacter(from: charset.inverted) != nil { break }
+            start -= 1
+        }
+        let prefix = nsText.substring(with: NSRange(location: start, length: cursor - start))
+        return (start, prefix)
     }
 }
