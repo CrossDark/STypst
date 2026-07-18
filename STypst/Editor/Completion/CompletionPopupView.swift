@@ -2,6 +2,11 @@ import SwiftUI
 
 /// 补全弹窗主体。@ObservedObject 接 coordinator 后，
 /// suggestions / currentIndex 变化自动重绘，coordinator 那边不用手动刷。
+///
+/// PyCharm 风格：
+/// - 顶部「当前 / 总数」计数 + 当前项 kind 标签
+/// - 选中行显示完整 doc 文档行（documentation 字段）
+/// - 右侧用 kind icon + 选中色背景
 struct CompletionPopupView: View {
     @ObservedObject var coordinator: CompletionCoordinator
     @Environment(\.appTheme) private var theme
@@ -15,6 +20,30 @@ struct CompletionPopupView: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
             } else {
+                // 顶部：计数 + 类型提示（PyCharm 状态栏风格）
+                HStack {
+                    Text("\(coordinator.currentIndex + 1) / \(coordinator.suggestions.count)")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(theme.mutedColor)
+                    Spacer()
+                    if coordinator.currentIndex < coordinator.suggestions.count {
+                        Text(kindLabel(coordinator.suggestions[coordinator.currentIndex].kind))
+                            .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            .foregroundStyle(theme.mutedColor)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(
+                                RoundedRectangle(cornerRadius: 3)
+                                    .fill(theme.accentColor.opacity(0.12))
+                            )
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.top, 6)
+                .padding(.bottom, 4)
+
+                Divider().opacity(0.4)
+
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
@@ -31,14 +60,14 @@ struct CompletionPopupView: View {
                             }
                         }
                     }
-                    .frame(maxHeight: 200)
+                    .frame(maxHeight: 220)
                     .onChange(of: coordinator.currentIndex) { _, new in
                         proxy.scrollTo(new, anchor: .center)
                     }
                 }
             }
         }
-        .frame(width: 280)
+        .frame(width: 320)
         .background(theme.surfaceColor)
         .overlay(
             RoundedRectangle(cornerRadius: 6)
@@ -48,16 +77,17 @@ struct CompletionPopupView: View {
     }
 
     private func row(_ s: CompletionEngine.Suggestion, isSelected: Bool) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon(for: s.kind))
-                .font(.system(size: 10))
-                .foregroundStyle(isSelected ? Color.white : theme.accentColor)
-                .frame(width: 14)
-            VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 8) {
+                Image(systemName: icon(for: s.kind))
+                    .font(.system(size: 10))
+                    .foregroundStyle(isSelected ? Color.white : theme.accentColor)
+                    .frame(width: 14)
                 Text(s.text)
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(isSelected ? Color.white : .primary)
                     .lineLimit(1)
+                Spacer(minLength: 0)
                 if let detail = s.detail {
                     Text(detail)
                         .font(.system(size: 10))
@@ -65,10 +95,19 @@ struct CompletionPopupView: View {
                         .lineLimit(1)
                 }
             }
-            Spacer(minLength: 0)
+            // 选中行：显示 documentation 文档行
+            if isSelected, let doc = s.documentation, !doc.isEmpty {
+                HStack(spacing: 0) {
+                    Spacer().frame(width: 22)
+                    Text(doc)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(theme.mutedColor)
+                        .lineLimit(1)
+                }
+            }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 4)
+        .padding(.vertical, 3)
         .background(isSelected ? theme.accentColor : Color.clear)
     }
 
@@ -79,6 +118,18 @@ struct CompletionPopupView: View {
         case .function: return "function"
         case .module: return "shippingbox"
         case .snippet: return "chevron.left.forwardslash.chevron.right"
+        case .postfix: return "arrow.turn.down.right"
+        }
+    }
+
+    private func kindLabel(_ kind: CompletionEngine.Suggestion.Kind) -> String {
+        switch kind {
+        case .word: return "text"
+        case .keyword: return "kw"
+        case .function: return "fn"
+        case .module: return "mod"
+        case .snippet: return "snip"
+        case .postfix: return "post"
         }
     }
 }

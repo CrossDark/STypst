@@ -109,8 +109,20 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
         let cursor = textView.selectionManager.textSelections.first?.range.location ?? 0
         let nsText = textView.string as NSString
         guard cursor > 0, cursor <= nsText.length else { return }
-        // 找当前 word
-        let (start, prefix) = currentWordPrefix(nsText: nsText, cursor: cursor)
+        // 找当前 word（可能含 postfix 后缀 .xxx）
+        let (start, prefix, postfixSuffix) = currentWordAndPostfix(nsText: nsText, cursor: cursor)
+        // postfix 模式：触发阈值低（1 字符 .x 也弹）
+        if let suf = postfixSuffix, !suf.isEmpty {
+            let engine = CompletionEngine(language: fileLanguage)
+            let results = engine.suggest(prefix: prefix, postfixSuffix: suf, fullText: textView.string, cursorOffset: cursor)
+            guard !results.isEmpty else { return }
+            prefixStart = start
+            prefixEnd = cursor
+            suggestions = results
+            currentIndex = 0
+            showPopover(textView: textView, cursor: cursor)
+            return
+        }
         guard prefix.count >= minPrefix else { return }
         // 算补全
         let engine = CompletionEngine(language: fileLanguage)
@@ -193,14 +205,16 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
         let cursor = textView.selectionManager.textSelections.first?.range.location ?? 0
         let nsText = textView.string as NSString
         guard cursor <= nsText.length else { return }
-        let (start, prefix) = currentWordPrefix(nsText: nsText, cursor: cursor)
+        let (start, prefix, postfixSuffix) = currentWordAndPostfix(nsText: nsText, cursor: cursor)
         // 手动触发允许空前缀；自动触发已在外层判过
-        guard manual || !prefix.isEmpty else { return }
-        if prefix.isEmpty {
-            // 手动 + 空前缀：仍用此位置的 prefix 为空跑补全，但结果通常会空
-        }
+        guard manual || !prefix.isEmpty || !(postfixSuffix?.isEmpty ?? true) else { return }
         let engine = CompletionEngine(language: fileLanguage)
-        let results = engine.suggest(prefix: prefix, fullText: textView.string, cursorOffset: cursor)
+        let results = engine.suggest(
+            prefix: prefix,
+            postfixSuffix: postfixSuffix,
+            fullText: textView.string,
+            cursorOffset: cursor
+        )
         prefixStart = start
         prefixEnd = cursor
         suggestions = results
@@ -215,7 +229,7 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
         let caret = textView.layoutManager.rectForOffset(cursor) ?? .zero
         let popover = NSPopover()
         popover.behavior = .transient
-        popover.contentSize = NSSize(width: 280, height: 240)
+        popover.contentSize = NSSize(width: 320, height: 280)
         let host = NSHostingController(rootView: CompletionPopupView(coordinator: self))
         popover.contentViewController = host
         self.popover = popover
@@ -250,18 +264,16 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
     @MainActor
     func accept(_ s: CompletionEngine.Suggestion) {
         guard let textView = controller?.textView else { return }
-        let replaceRange = NSRange(location: prefixStart, length: prefixEnd - prefixStart)
+        // 替换范围：word 起点到 word 末尾（word 末尾 = prefixEnd，postfix 已被包含在内）
+        // postfix 完成时 deleteBefore > 0，把 word 末尾多出的 .xxx 也删掉
+        let deleteCount = prefixEnd - prefixStart + s.deleteBefore
+        let replaceRange = NSRange(location: prefixStart, length: max(0, deleteCount))
         textView.selectionManager.setSelectedRange(replaceRange)
 
-        // Snippet 展开：body 里的 `|` 标记是光标要去的位置（去掉 `|`）
-        var insertText = s.text
-        var insertCursorOffset: Int = (insertText as NSString).length  // 默认末尾
-        if s.kind == .snippet, let pipeIdx = insertText.firstIndex(of: "|") {
-            insertCursorOffset = insertText.distance(from: insertText.startIndex, to: pipeIdx)
-            insertText.remove(at: pipeIdx)
-        } else if let offset = s.cursorOffset {
-            insertCursorOffset = offset
-        }
+        // Snippet / Postfix：cursorOffset + selectionLength 由 Engine.parseBody 算好
+        let insertText = s.text
+        let cursorOff = s.cursorOffset ?? (insertText as NSString).length
+        let selLen = s.selectionLength ?? 0
 
         // textStorage 替换（保留 attributes / undo 走 NSTextStorage 标准路径）
         if let storage = textView.textStorage {
@@ -274,17 +286,30 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
             textView.string = new
         }
 
-        // 光标跳到目标位置
-        let newCursor = prefixStart + insertCursorOffset
-        textView.selectionManager.setSelectedRange(NSRange(location: newCursor, length: 0))
+        // 光标跳到目标位置（可附带选区长度，给第一个 var 名选中）
+        let newCursor = prefixStart + cursorOff
+        textView.selectionManager.setSelectedRange(NSRange(location: newCursor, length: selLen))
         dismissPopover()
     }
 
     // MARK: - 辅助
 
     /// 给定 textView 文本和光标位置，返回 (word 起始 offset, word 内容)。
+    /// （保留旧接口供别处使用，内部委托到 currentWordAndPostfix）
     @MainActor
     private func currentWordPrefix(nsText: NSString, cursor: Int) -> (Int, String) {
+        let (s, p, _) = currentWordAndPostfix(nsText: nsText, cursor: cursor)
+        return (s, p)
+    }
+
+    /// 给定 textView 文本和光标位置，返回 (word 起始 offset, word 内容, postfix 后缀)。
+    ///
+    /// postfix 后缀指 word 末尾形如 `.xxx` 的部分（且 `.` 前是标识符字符）：
+    /// - `something.if` → prefix="something", postfix="if"
+    /// - `if` → prefix="if", postfix=nil
+    /// - `.5` → 不识别为 postfix（数字）
+    @MainActor
+    private func currentWordAndPostfix(nsText: NSString, cursor: Int) -> (Int, String, String?) {
         var start = cursor
         let charset = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-"))
         while start > 0 {
@@ -292,7 +317,21 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
             if prev.rangeOfCharacter(from: charset.inverted) != nil { break }
             start -= 1
         }
-        let prefix = nsText.substring(with: NSRange(location: start, length: cursor - start))
-        return (start, prefix)
+        let fullWord = nsText.substring(with: NSRange(location: start, length: cursor - start))
+        // 找最后一个 .(字母开始) 切分
+        // 例: "something.if" → 切 .if 作为 postfix，prefix="something"
+        if let dotIdx = fullWord.lastIndex(of: "."),
+           dotIdx > fullWord.startIndex,
+           fullWord.index(after: dotIdx) < fullWord.endIndex {
+            let afterDot = fullWord.index(after: dotIdx)
+            let suffix = String(fullWord[afterDot...])
+            // 后缀必须全是字母（标识符字符），否则不当 postfix
+            if !suffix.isEmpty,
+               suffix.unicodeScalars.allSatisfy({ charset.contains($0) }) {
+                let prefix = String(fullWord[..<dotIdx])
+                return (start, prefix, suffix)
+            }
+        }
+        return (start, fullWord, nil)
     }
 }
