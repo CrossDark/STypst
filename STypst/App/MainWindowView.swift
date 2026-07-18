@@ -20,16 +20,20 @@ struct MainWindowView: View {
                 VStack(spacing: 0) {
                     TabBarView(workspace: workspace)
                     Divider()
-                    HSplitView {
-                        documentStack { doc in
-                            EditorView(doc: doc)
-                        }
-                        .frame(minWidth: 320)
-                        if workspace.showPreview {
+                    if workspace.shouldShowWelcome {
+                        WelcomeView()
+                    } else {
+                        HSplitView {
                             documentStack { doc in
-                                PreviewView(workspace: workspace, doc: doc)
+                                EditorView(doc: doc)
                             }
-                            .frame(minWidth: 260)
+                            .frame(minWidth: 320)
+                            if workspace.showPreview {
+                                documentStack { doc in
+                                    PreviewView(workspace: workspace, doc: doc)
+                                }
+                                .frame(minWidth: 260)
+                            }
                         }
                     }
                 }

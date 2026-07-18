@@ -57,6 +57,7 @@ final class WorkspaceState: ObservableObject {
 
     let git = GitService()
     let fileTree = FileTreeModel()
+    let recents = RecentFilesService()
 
     /// Single-file mode hides navigator/git panels entirely.
     var isSingleFileMode: Bool { folderURL == nil }
@@ -67,6 +68,30 @@ final class WorkspaceState: ObservableObject {
             return selected
         }
         return documents[0]
+    }
+
+    /// 欢迎页应当出现的条件：未打开文件夹，且当前标签页是「未保存、未编辑」的占位文档。
+    /// 有这个条件，MainWindowView 会用 WelcomeView 替代编辑区。
+    var shouldShowWelcome: Bool {
+        guard folderURL == nil else { return false }
+        guard let id = selectedDocumentID,
+              let doc = documents.first(where: { $0.id == id }) else { return true }
+        return doc.fileURL == nil && doc.text.isEmpty
+    }
+
+    /// 打开最近列表里的某条（菜单/welcome 都会用）。
+    func openRecent(_ item: RecentItem) {
+        switch item.kind {
+        case .file:
+            folderURL = nil
+            git.setFolder(nil)
+            open(url: item.url)
+        case .folder:
+            folderURL = item.url
+            fileTree.load(root: item.url)
+            git.setFolder(item.url)
+        }
+        recents.add(url: item.url, kind: item.kind)
     }
 
     init() {
@@ -143,6 +168,7 @@ final class WorkspaceState: ObservableObject {
         // Direct file open => single-file mode (side bars hidden).
         folderURL = nil
         git.setFolder(nil)
+        recents.add(url: url, kind: .file)
         open(url: url)
     }
 
@@ -155,6 +181,7 @@ final class WorkspaceState: ObservableObject {
         folderURL = url
         fileTree.load(root: url)
         git.setFolder(url)
+        recents.add(url: url, kind: .folder)
     }
 
     func saveFile() {

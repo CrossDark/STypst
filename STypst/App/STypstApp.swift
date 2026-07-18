@@ -27,6 +27,24 @@ struct STypstApp: App {
                     .keyboardShortcut("o", modifiers: .command)
                 Button("打开文件夹…") { workspace.openFolderPanel() }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
+                Menu("打开最近") {
+                    if workspace.recents.items.isEmpty {
+                        Text("没有最近文件")
+                    } else {
+                        ForEach(workspace.recents.items) { item in
+                            Button {
+                                workspace.openRecent(item)
+                            } label: {
+                                Text(item.displayName)
+                            }
+                            .disabled(!item.exists)
+                        }
+                        Divider()
+                        Button("清除最近") {
+                            workspace.recents.clear()
+                        }
+                    }
+                }
                 Divider()
                 Button("存储") { workspace.saveFile() }
                     .keyboardShortcut("s", modifiers: .command)
