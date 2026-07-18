@@ -36,6 +36,7 @@
 		C7482DEA0122206C3B9F1845 /* Markdown in Frameworks */ = {isa = PBXBuildFile; productRef = 79B2B15E915A465F690F720D /* Markdown */; };
 		CF303F1DE229EC5C430CDBBA /* EditorBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 877E2C019EA13306297CC3DA /* EditorBridge.swift */; };
 		D0F137F86F9A4B57E9BA8C22 /* STypstApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CDBCD197E8DDC6F14B7D567 /* STypstApp.swift */; };
+		D8C8831E8F14B133B19AF288 /* ScreenshotCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E0062A9D79DD054B86B7BB1 /* ScreenshotCapture.swift */; };
 		E3CE0772E2427F9D65A147BF /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2EAC7B9106BECD53489B3C3 /* SettingsView.swift */; };
 		F43640149A3595B93C8F4D37 /* CodeEditTextView in Frameworks */ = {isa = PBXBuildFile; productRef = 2D51C780292B931BB6230BAE /* CodeEditTextView */; };
 		F7C00E366AEFAA02FF729B70 /* GitPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E101F5E9A4ACD4C5298FD07 /* GitPanelView.swift */; };
@@ -55,6 +56,7 @@
 		57D467C30B85D77C3BBC8BBB /* EditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
 		63A6BA85E98EB0D77127CE3C /* TypstPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypstPreviewView.swift; sourceTree = "<group>"; };
 		66B9658905229B0DA5AFDC03 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
+		6E0062A9D79DD054B86B7BB1 /* ScreenshotCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotCapture.swift; sourceTree = "<group>"; };
 		76B96D437D9AF99751A28AEB /* TypstCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypstCore.swift; sourceTree = "<group>"; };
 		78E6B30140121E77B856FCA8 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		7B1C94D72A52F78D9270A157 /* MarkdownRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownRenderer.swift; sourceTree = "<group>"; };
@@ -185,6 +187,7 @@
 				B529015B2B0738418D1F301D /* DocumentState.swift */,
 				F9CDFE7CFA7EEF0784BC55BF /* MainWindowView.swift */,
 				13B4A124E5168B32263B8072 /* RecentFilesService.swift */,
+				6E0062A9D79DD054B86B7BB1 /* ScreenshotCapture.swift */,
 				B2EAC7B9106BECD53489B3C3 /* SettingsView.swift */,
 				0CDBCD197E8DDC6F14B7D567 /* STypstApp.swift */,
 				D1515672A3445CBA102B3873 /* TabBarView.swift */,
@@ -323,6 +326,7 @@
 				64270B97E7D0101BDB63DF1B /* PreviewView.swift in Sources */,
 				934CFEDFFF032CC5AA2968E5 /* RecentFilesService.swift in Sources */,
 				D0F137F86F9A4B57E9BA8C22 /* STypstApp.swift in Sources */,
+				D8C8831E8F14B133B19AF288 /* ScreenshotCapture.swift in Sources */,
 				E3CE0772E2427F9D65A147BF /* SettingsView.swift in Sources */,
 				3CFC07DE674C3034416C14B3 /* StatusBarView.swift in Sources */,
 				8E4A04F0F77EB2B916616893 /* SyncScrollCoordinator.swift in Sources */,

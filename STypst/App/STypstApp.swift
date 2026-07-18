@@ -15,6 +15,16 @@ struct STypstApp: App {
                 .frame(minWidth: 800, minHeight: 520)
                 // 强调色跟随当前主题
                 .tint(Color(nsColor: themeManager.palette.accent))
+                .onAppear {
+                    // 截图模式：STYPST_CAPTURE=1 时遍历 4 主题 + 2 外观渲染主窗口后退出
+                    if ScreenshotCapture.isEnabled {
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .seconds(2))
+                            await ScreenshotCapture.run(workspace: workspace, themeManager: themeManager)
+                            NSApp.terminate(nil)
+                        }
+                    }
+                }
         }
         .windowStyle(.hiddenTitleBar)
         .windowToolbarStyle(.unified)
