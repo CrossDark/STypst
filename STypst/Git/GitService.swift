@@ -23,10 +23,25 @@ struct GitRemote: Identifiable, Equatable {
 }
 
 /// One entry from `git branch --format`（用 name 做 id，isCurrent 标当前分支）。
+///
+/// `ahead` / `behind` 是相对 upstream（远端跟踪分支）：
+///   - ahead > 0 → 本地有未推送的提交
+///   - behind > 0 → 远端有未拉取的提交
+///   - 无 upstream 时都是 0
 struct GitBranch: Identifiable, Equatable, Hashable {
     var id: String { name }
     let name: String
     let isCurrent: Bool
+    let ahead: Int
+    let behind: Int
+}
+
+/// One entry from `git stash list`（完整 stash ref 字符串做 id）。
+struct GitStash: Identifiable, Equatable, Hashable {
+    var id: String { ref }
+    let ref: String           // e.g. "stash@{0}"
+    let message: String       // 人类可读说明（截断到 ~60 字符）
+    let branch: String        // 当时所在的分支
 }
 
 /// Shell-based git facade，覆盖 git 面板所需的所有操作：
@@ -43,6 +58,7 @@ final class GitService: ObservableObject {
     @Published var commits: [GitCommit] = []
     @Published var remotes: [GitRemote] = []
     @Published var branches: [GitBranch] = []
+    @Published var stashes: [GitStash] = []
     @Published var isRepository = false
     @Published var lastError: String?
     /// 当前正在跑的同步操作（push/pull/fetch），用于 UI 按钮的 loading 态。
@@ -64,6 +80,7 @@ final class GitService: ObservableObject {
         commits = []
         remotes = []
         branches = []
+        stashes = []
         isRepository = false
         syncing = nil
         guard repoPath != nil else { return }
@@ -104,6 +121,7 @@ final class GitService: ObservableObject {
         // 远程列表
         await refreshRemotes()
         await refreshBranches()
+        await refreshStashes()
     }
 
     private func refreshRemotes() async {
@@ -140,13 +158,119 @@ final class GitService: ObservableObject {
             in: repoPath
         )
         guard code == 0 else { branches = []; return }
-        branches = out.split(separator: "\n", omittingEmptySubsequences: true).compactMap { line in
+        let names = out.split(separator: "\n", omittingEmptySubsequences: true).compactMap { line -> (name: String, isCurrent: Bool)? in
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty else { return nil }
             let isCurrent = trimmed.hasPrefix("*")
             let name = trimmed.dropFirst().trimmingCharacters(in: .whitespaces)
-            return GitBranch(name: name, isCurrent: isCurrent)
+            return (name: name, isCurrent: isCurrent)
         }
+        // 当前分支的 ahead/behind 一次算完
+        let (ahead, behind) = await aheadBehindCurrent()
+        branches = names.map { (name, isCurrent) in
+            GitBranch(
+                name: name, isCurrent: isCurrent,
+                ahead: isCurrent ? ahead : 0,
+                behind: isCurrent ? behind : 0
+            )
+        }
+    }
+
+    /// `git rev-list --left-right --count <upstream>...HEAD` → 返回 (ahead, behind)；
+    /// 无 upstream 时返回 (0, 0)。
+    private func aheadBehindCurrent() async -> (Int, Int) {
+        guard !upstream.isEmpty, let repoPath else { return (0, 0) }
+        let (code, out) = await runGit(
+            ["rev-list", "--left-right", "--count", "\(upstream)...HEAD"],
+            in: repoPath
+        )
+        guard code == 0 else { return (0, 0) }
+        // 输出形如 "5\t3"
+        let parts = out.split(separator: "\t", maxSplits: 1)
+        guard parts.count == 2,
+              let ahead = Int(parts[0].trimmingCharacters(in: .whitespaces)),
+              let behind = Int(parts[1].trimmingCharacters(in: .whitespaces)) else {
+            return (0, 0)
+        }
+        return (ahead, behind)
+    }
+
+    // MARK: - Stash
+
+    private func refreshStashes() async {
+        guard let repoPath else { return }
+        let (code, out) = await runGit(
+            ["stash", "list", "--format=%gd|%s", "-n", "20"],
+            in: repoPath
+        )
+        guard code != 0 || out.isEmpty else { stashes = parseStashList(out); return }
+        if code != 0 { stashes = [] }
+    }
+
+    private func parseStashList(_ out: String) -> [GitStash] {
+        out.split(separator: "\n", omittingEmptySubsequences: true).compactMap { line in
+            // 形如 "stash@{0}|WIP on main: 1234567 commit msg"
+            let parts = line.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count >= 2 else { return nil }
+            let ref = String(parts[0])
+            var subject = String(parts[1])
+            if subject.count > 60 {
+                subject = String(subject.prefix(57)) + "..."
+            }
+            // 解析分支（"WIP on main: ..." → "main"）
+            var branch = ""
+            if let onRange = subject.range(of: "WIP on "),
+               let colonRange = subject.range(of: ":", range: onRange.upperBound..<subject.endIndex) {
+                branch = String(subject[onRange.upperBound..<colonRange.lowerBound])
+                    .trimmingCharacters(in: .whitespaces)
+            } else if let onRange = subject.range(of: "On "),
+                      let colonRange = subject.range(of: ":", range: onRange.upperBound..<subject.endIndex) {
+                branch = String(subject[onRange.upperBound..<colonRange.lowerBound])
+                    .trimmingCharacters(in: .whitespaces)
+            }
+            return GitStash(ref: ref, message: subject, branch: branch)
+        }
+    }
+
+    /// `git stash push -u`（包含未跟踪文件），message 可选。
+    func stashPush(message: String) async {
+        guard let repoPath else { return }
+        lastError = nil
+        let trimmed = message.trimmingCharacters(in: .whitespaces)
+        var args = ["stash", "push", "-u"]
+        if !trimmed.isEmpty {
+            args += ["-m", trimmed]
+        }
+        let (code, out) = await runGit(args, in: repoPath)
+        if code != 0 { lastError = out }
+        await refresh()
+    }
+
+    /// `git stash pop` — 弹最新一个。
+    func stashPop() async {
+        guard let repoPath else { return }
+        lastError = nil
+        let (code, out) = await runGit(["stash", "pop"], in: repoPath)
+        if code != 0 { lastError = out }
+        await refresh()
+    }
+
+    /// `git stash apply <ref>` — 恢复但不删除。
+    func stashApply(ref: String) async {
+        guard let repoPath else { return }
+        lastError = nil
+        let (code, out) = await runGit(["stash", "apply", ref], in: repoPath)
+        if code != 0 { lastError = out }
+        await refresh()
+    }
+
+    /// `git stash drop <ref>` — 丢弃。
+    func stashDrop(ref: String) async {
+        guard let repoPath else { return }
+        lastError = nil
+        let (code, out) = await runGit(["stash", "drop", ref], in: repoPath)
+        if code != 0 { lastError = out }
+        await refresh()
     }
 
     // MARK: - 提交

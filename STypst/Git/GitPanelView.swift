@@ -14,6 +14,7 @@ struct GitPanelView: View {
     @State private var showingBranchList = false
     @State private var showingNewBranch = false
     @State private var branchToDelete: GitBranch?
+    @State private var stashToDrop: GitStash?
 
     init(workspace: WorkspaceState) {
         self.workspace = workspace
@@ -127,6 +128,28 @@ struct GitPanelView: View {
                         Text("远程 (\(git.remotes.count))")
                     }
 
+                    // MARK: - Stash
+                    Section {
+                        if git.stashes.isEmpty {
+                            Text("没有 stash")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ForEach(git.stashes) { stash in
+                                stashRow(stash)
+                            }
+                        }
+                        Button {
+                            Task { await git.stashPush(message: "") }
+                        } label: {
+                            Label("暂存当前修改", systemImage: "tray.and.arrow.down")
+                                .font(.system(size: 11))
+                        }
+                        .buttonStyle(.borderless)
+                    } header: {
+                        Text("Stash (\(git.stashes.count))")
+                    }
+
                     // MARK: - 变更
                     Section("变更 (\(git.changes.count))") {
                         ForEach(git.changes) { change in
@@ -237,6 +260,24 @@ struct GitPanelView: View {
         } message: { branch in
             Text("将删除分支 \"\(branch.name)\"。如果分支还有未合并的提交，需要强制删除。")
         }
+        .alert(
+            "丢弃 Stash？",
+            isPresented: Binding(
+                get: { stashToDrop != nil },
+                set: { if !$0 { stashToDrop = nil } }
+            ),
+            presenting: stashToDrop
+        ) { stash in
+            Button("丢弃", role: .destructive) {
+                Task {
+                    await git.stashDrop(ref: stash.ref)
+                    stashToDrop = nil
+                }
+            }
+            Button("取消", role: .cancel) { stashToDrop = nil }
+        } message: { stash in
+            Text("将永久丢弃 \"\(stash.ref)\"（\(stash.message)）。此操作不可恢复。")
+        }
     }
 
     // MARK: - 子视图
@@ -265,6 +306,46 @@ struct GitPanelView: View {
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
             .help("删除远程")
+        }
+    }
+
+    private func stashRow(_ stash: GitStash) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "tray.and.arrow.up")
+                .font(.system(size: 10))
+                .foregroundStyle(theme.accentColor)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 4) {
+                    Text(stash.ref)
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                    Text("on")
+                        .font(.system(size: 9))
+                        .foregroundStyle(.tertiary)
+                    Text(stash.branch)
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                }
+                Text(stash.message)
+                    .font(.system(size: 11))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            Spacer()
+            Button {
+                stashToDrop = stash
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 10))
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .help("丢弃 stash")
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            Task { await git.stashApply(ref: stash.ref) }
         }
     }
 
@@ -437,6 +518,9 @@ private struct BranchListPopover: View {
                 .font(.system(size: 12, design: branch.isCurrent ? .default : .monospaced))
                 .fontWeight(branch.isCurrent ? .semibold : .regular)
                 .lineLimit(1)
+            if branch.isCurrent, branch.ahead > 0 || branch.behind > 0 {
+                aheadBehindBadges(ahead: branch.ahead, behind: branch.behind)
+            }
             Spacer()
             if !branch.isCurrent {
                 Button {
@@ -458,6 +542,29 @@ private struct BranchListPopover: View {
             if !branch.isCurrent {
                 Task { await git.checkout(branch: branch.name) }
                 dismiss()
+            }
+        }
+    }
+
+    private func aheadBehindBadges(ahead: Int, behind: Int) -> some View {
+        HStack(spacing: 3) {
+            if ahead > 0 {
+                HStack(spacing: 1) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 7, weight: .bold))
+                    Text("\(ahead)")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                }
+                .foregroundStyle(theme.accentColor)
+            }
+            if behind > 0 {
+                HStack(spacing: 1) {
+                    Image(systemName: "arrow.down")
+                        .font(.system(size: 7, weight: .bold))
+                    Text("\(behind)")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                }
+                .foregroundStyle(theme.warningColor)
             }
         }
     }
