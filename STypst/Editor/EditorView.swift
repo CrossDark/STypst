@@ -9,6 +9,7 @@ struct EditorView: View {
     @ObservedObject var doc: DocumentState
     @State private var editorState = SourceEditorState()
     @State private var bridge: EditorBridge
+    @State private var completion: CompletionCoordinator
     /// 当前主题调色板（注入自 STypstApp，主题切换会触发重渲染）。
     @Environment(\.appTheme) private var theme
     /// 字体 + 字号 + 主题 ID 的运行时持有者。
@@ -17,6 +18,9 @@ struct EditorView: View {
     init(doc: DocumentState) {
         self.doc = doc
         _bridge = State(wrappedValue: EditorBridge(doc: doc))
+        let cc = CompletionCoordinator()
+        cc.fileLanguage = doc.language
+        _completion = State(wrappedValue: cc)
     }
 
     /// CodeEditLanguages 的 Typst 语法由内置 tree-sitter-typst（vendored）提供。
@@ -42,12 +46,16 @@ struct EditorView: View {
                 )
             ),
             state: $editorState,
-            coordinators: [bridge]
+            coordinators: [bridge, completion]
         )
         // SourceEditor 的 String binding 单向（view → binding）：程序化修改
         // doc.text 不会更新视图，打开/新建文件时主动把文本灌进编辑器。
         .onChange(of: doc.fileURL) { _, _ in
             bridge.loadText(doc.text)
+        }
+        // language 变化时同步给补全协调器
+        .onChange(of: doc.language) { _, newLang in
+            completion.fileLanguage = newLang
         }
     }
 
