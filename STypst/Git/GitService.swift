@@ -8,11 +8,16 @@ struct GitChange: Identifiable, Equatable {
     let status: String
 }
 
-/// One entry from `git log --oneline`.
-struct GitCommit: Identifiable, Equatable {
+/// One entry from `git log --format=...`。
+///
+/// `hash` 是 7 位短 hash；`author` 是名字（不含邮箱），`date` 是相对时间
+/// 字符串（如 "3 hours ago"）由 `git log --relative-date` 提供。
+struct GitCommit: Identifiable, Equatable, Hashable {
     var id: String { hash }
     let hash: String
     let message: String
+    let author: String
+    let date: String
 }
 
 /// One entry from `git remote -v`（用 name 做 id）。
@@ -34,6 +39,10 @@ struct GitBranch: Identifiable, Equatable, Hashable {
     let isCurrent: Bool
     let ahead: Int
     let behind: Int
+    /// 该分支的最近一次提交信息（用于分支 popover 副标题），可能为空。
+    let lastCommitMessage: String
+    let lastCommitAuthor: String
+    let lastCommitDate: String
 }
 
 /// One entry from `git stash list`（完整 stash ref 字符串做 id）。
@@ -107,13 +116,19 @@ final class GitService: ObservableObject {
         upstream = (upCode == 0) ? upOut.trimmingCharacters(in: .whitespacesAndNewlines) : ""
 
         // 最近提交
-        let (logCode, logOut) = await runGit(["log", "--oneline", "-20"], in: repoPath)
+        let (logCode, logOut) = await runGit(
+            ["log", "-20", "--format=%h|%s|%an|%ar"],
+            in: repoPath
+        )
         if logCode == 0 {
             commits = logOut.split(separator: "\n").compactMap { line in
-                guard let space = line.firstIndex(of: " ") else { return nil }
+                let parts = line.split(separator: "|", maxSplits: 3, omittingEmptySubsequences: false)
+                guard parts.count >= 4 else { return nil }
                 return GitCommit(
-                    hash: String(line[..<space]),
-                    message: String(line[line.index(after: space)...])
+                    hash: String(parts[0]).trimmingCharacters(in: .whitespaces),
+                    message: String(parts[1]).trimmingCharacters(in: .whitespaces),
+                    author: String(parts[2]).trimmingCharacters(in: .whitespaces),
+                    date: String(parts[3]).trimmingCharacters(in: .whitespaces)
                 )
             }
         }
@@ -167,13 +182,53 @@ final class GitService: ObservableObject {
         }
         // 当前分支的 ahead/behind 一次算完
         let (ahead, behind) = await aheadBehindCurrent()
+        // 并行取每条分支的 last commit 信息（每条 1 次 git log，N 条就 N 次；
+        // 普通仓库分支数 < 50，0.5s 内能跑完；后续可换成 1 次 for-each-ref）
+        let infos = await withTaskGroup(of: (String, GitBranchInfo?).self) { group -> [String: GitBranchInfo] in
+            for (name, _) in names {
+                group.addTask { [self] in
+                    let info = await self.lastCommitInfo(for: name)
+                    return (name, info)
+                }
+            }
+            var dict: [String: GitBranchInfo] = [:]
+            for await (name, info) in group { dict[name] = info }
+            return dict
+        }
         branches = names.map { (name, isCurrent) in
-            GitBranch(
+            let info = infos[name] ?? GitBranchInfo(message: "", author: "", date: "")
+            return GitBranch(
                 name: name, isCurrent: isCurrent,
                 ahead: isCurrent ? ahead : 0,
-                behind: isCurrent ? behind : 0
+                behind: isCurrent ? behind : 0,
+                lastCommitMessage: info.message,
+                lastCommitAuthor: info.author,
+                lastCommitDate: info.date
             )
         }
+    }
+
+    private struct GitBranchInfo {
+        let message: String
+        let author: String
+        let date: String
+    }
+
+    private func lastCommitInfo(for branch: String) async -> GitBranchInfo? {
+        guard let repoPath else { return nil }
+        // %h 短 hash, %s message, %an author name, %ar relative date
+        let (code, out) = await runGit(
+            ["log", "-1", "--format=%h|%s|%an|%ar", branch],
+            in: repoPath
+        )
+        guard code == 0 else { return nil }
+        let parts = out.split(separator: "|", maxSplits: 3, omittingEmptySubsequences: false)
+        guard parts.count >= 4 else { return nil }
+        return GitBranchInfo(
+            message: String(parts[1]).trimmingCharacters(in: .whitespaces),
+            author: String(parts[2]).trimmingCharacters(in: .whitespaces),
+            date: String(parts[3]).trimmingCharacters(in: .whitespaces)
+        )
     }
 
     /// `git rev-list --left-right --count <upstream>...HEAD` → 返回 (ahead, behind)；

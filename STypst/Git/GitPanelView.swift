@@ -32,27 +32,30 @@ struct GitPanelView: View {
                     Button {
                         showingBranchList = true
                     } label: {
-                        HStack(spacing: 4) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                HStack(spacing: 3) {
-                                    Text(git.branch)
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(Color.primary)
-                                    Image(systemName: "chevron.up.chevron.down")
-                                        .font(.system(size: 8, weight: .semibold))
-                                        .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(spacing: 4) {
+                                Text(git.branch)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(Color.primary)
+                                // 当前分支的 ahead/behind 直接显示在面板上
+                                if let current = git.branches.first(where: { $0.isCurrent }),
+                                   current.ahead > 0 || current.behind > 0 {
+                                    aheadBehindBadges(ahead: current.ahead, behind: current.behind)
                                 }
-                                if !git.upstream.isEmpty {
-                                    Text("↑ \(git.upstream)")
-                                        .font(.system(size: 9, design: .monospaced))
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(.system(size: 8, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            if !git.upstream.isEmpty {
+                                Text("↑ \(git.upstream)")
+                                    .font(.system(size: 9, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
                             }
                         }
                     }
                     .buttonStyle(.plain)
-                    .help("切换分支")
+                    .help("切换分支 / 查看所有分支")
                     .popover(isPresented: $showingBranchList) {
                         BranchListPopover(
                             git: git,
@@ -173,9 +176,25 @@ struct GitPanelView: View {
                                 Text(commit.message)
                                     .font(.system(size: 11))
                                     .lineLimit(1)
-                                Text(commit.hash)
-                                    .font(.system(size: 9, design: .monospaced))
-                                    .foregroundStyle(.secondary)
+                                HStack(spacing: 4) {
+                                    Text(commit.hash)
+                                        .font(.system(size: 9, design: .monospaced))
+                                        .foregroundStyle(theme.accentColor)
+                                    if !commit.author.isEmpty {
+                                        Text("·").font(.system(size: 9)).foregroundStyle(.tertiary)
+                                        Text(commit.author)
+                                            .font(.system(size: 9))
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                    if !commit.date.isEmpty {
+                                        Text("·").font(.system(size: 9)).foregroundStyle(.tertiary)
+                                        Text(commit.date)
+                                            .font(.system(size: 9))
+                                            .foregroundStyle(.tertiary)
+                                            .lineLimit(1)
+                                    }
+                                }
                             }
                         }
                     }
@@ -380,6 +399,29 @@ struct GitPanelView: View {
         if status.contains("D") { return .red }
         return .orange // M 及其他
     }
+
+    private func aheadBehindBadges(ahead: Int, behind: Int) -> some View {
+        HStack(spacing: 3) {
+            if ahead > 0 {
+                HStack(spacing: 1) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 7, weight: .bold))
+                    Text("\(ahead)")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                }
+                .foregroundStyle(theme.accentColor)
+            }
+            if behind > 0 {
+                HStack(spacing: 1) {
+                    Image(systemName: "arrow.down")
+                        .font(.system(size: 7, weight: .bold))
+                    Text("\(behind)")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                }
+                .foregroundStyle(theme.warningColor)
+            }
+        }
+    }
 }
 
 // MARK: - 添加远程 sheet
@@ -456,6 +498,7 @@ private struct BranchListPopover: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // 顶部：搜索框
             HStack {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 10))
@@ -469,6 +512,15 @@ private struct BranchListPopover: View {
 
             Divider()
 
+            // 当前分支头（大字）
+            if let current = git.branches.first(where: { $0.isCurrent }) {
+                currentHeader(current)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                Divider()
+            }
+
+            // 主体：分支列表（current 排在最前，不重复显示）
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(filteredBranches) { branch in
@@ -476,7 +528,7 @@ private struct BranchListPopover: View {
                     }
                 }
             }
-            .frame(maxHeight: 240)
+            .frame(maxHeight: 360)
 
             Divider()
 
@@ -494,56 +546,134 @@ private struct BranchListPopover: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
         }
-        .frame(width: 260)
+        .frame(width: 420)
         .background(theme.surfaceColor)
     }
 
+    private func currentHeader(_ branch: GitBranch) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.triangle.branch")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(theme.accentColor)
+                Text(branch.name)
+                    .font(.system(size: 14, weight: .semibold))
+                if branch.ahead > 0 || branch.behind > 0 {
+                    aheadBehindBadges(ahead: branch.ahead, behind: branch.behind)
+                }
+                Spacer()
+            }
+            if !branch.lastCommitMessage.isEmpty {
+                HStack(spacing: 4) {
+                    Text(branch.lastCommitMessage)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    if !branch.lastCommitAuthor.isEmpty {
+                        Text("·").font(.system(size: 11)).foregroundStyle(.tertiary)
+                        Text(branch.lastCommitAuthor)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                    }
+                    if !branch.lastCommitDate.isEmpty {
+                        Text("·").font(.system(size: 11)).foregroundStyle(.tertiary)
+                        Text(branch.lastCommitDate)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+            }
+        }
+    }
+
     private var filteredBranches: [GitBranch] {
-        guard !search.isEmpty else { return git.branches }
+        let base = git.branches.filter { !$0.isCurrent }
+        guard !search.isEmpty else {
+            return base.sorted { ($0.lastCommitDate, $0.name) > ($1.lastCommitDate, $1.name) }
+        }
         let q = search.lowercased()
-        return git.branches.filter { $0.name.lowercased().contains(q) }
+        return base.filter { $0.name.lowercased().contains(q) }
+            .sorted { ($0.lastCommitDate, $0.name) > ($1.lastCommitDate, $1.name) }
     }
 
     private func branchRow(_ branch: GitBranch) -> some View {
-        HStack(spacing: 6) {
-            if branch.isCurrent {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 9, weight: .bold))
+        HStack(alignment: .center, spacing: 8) {
+            // 左侧：分支图标（graph-style，左边一条竖线表示分支「存在」）
+            VStack(spacing: 0) {
+                Rectangle()
+                    .fill(theme.accentColor.opacity(0.5))
+                    .frame(width: 1.5, height: 6)
+                Image(systemName: "arrow.triangle.branch")
+                    .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(theme.accentColor)
-                    .frame(width: 12)
-            } else {
-                Spacer().frame(width: 12)
+                Rectangle()
+                    .fill(theme.accentColor.opacity(0.5))
+                    .frame(width: 1.5)
             }
-            Text(branch.name)
-                .font(.system(size: 12, design: branch.isCurrent ? .default : .monospaced))
-                .fontWeight(branch.isCurrent ? .semibold : .regular)
-                .lineLimit(1)
-            if branch.isCurrent, branch.ahead > 0 || branch.behind > 0 {
-                aheadBehindBadges(ahead: branch.ahead, behind: branch.behind)
-            }
-            Spacer()
-            if !branch.isCurrent {
-                Button {
-                    branchToDelete = branch
-                    dismiss()
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
+            .frame(width: 14)
+
+            // 中部：分支名 + 副标题
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(branch.name)
+                        .font(.system(size: 12, design: .monospaced))
+                        .lineLimit(1)
+                    if branch.ahead > 0 || branch.behind > 0 {
+                        aheadBehindBadges(ahead: branch.ahead, behind: branch.behind)
+                    }
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.borderless)
-                .help("删除分支")
+                if !branch.lastCommitMessage.isEmpty {
+                    HStack(spacing: 4) {
+                        Text(branch.lastCommitMessage)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        if !branch.lastCommitAuthor.isEmpty {
+                            Text("·").font(.system(size: 10)).foregroundStyle(.tertiary)
+                            Text(branch.lastCommitAuthor)
+                                .font(.system(size: 10))
+                                .foregroundStyle(.tertiary)
+                                .lineLimit(1)
+                        }
+                        if !branch.lastCommitDate.isEmpty {
+                            Text("·").font(.system(size: 10)).foregroundStyle(.tertiary)
+                            Text(branch.lastCommitDate)
+                                .font(.system(size: 10))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                } else {
+                    Text("还没有提交")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.tertiary)
+                }
             }
+
+            // 右侧：删除按钮
+            Button {
+                branchToDelete = branch
+                dismiss()
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .help("删除分支")
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 5)
+        .padding(.vertical, 6)
         .contentShape(Rectangle())
         .onTapGesture {
-            if !branch.isCurrent {
-                Task { await git.checkout(branch: branch.name) }
-                dismiss()
-            }
+            Task { await git.checkout(branch: branch.name) }
+            dismiss()
         }
+        .background(
+            RoundedRectangle(cornerRadius: 4)
+                .fill(Color.clear)
+        )
     }
 
     private func aheadBehindBadges(ahead: Int, behind: Int) -> some View {
