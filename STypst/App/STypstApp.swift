@@ -4,14 +4,32 @@ import SwiftUI
 @main
 struct STypstApp: App {
     @StateObject private var workspace = WorkspaceState()
+    @StateObject private var themeManager = ThemeManager()
+
+    init() {
+        // 启动时探测 typst 位置 + 读 UserDefaults 决定 backend
+        TypstCompiler.detect()
+    }
 
     var body: some Scene {
         WindowGroup {
             MainWindowView()
                 .environmentObject(workspace)
+                .environmentObject(themeManager)
+                .environment(\.appTheme, themeManager.palette)
                 .frame(minWidth: 800, minHeight: 520)
-                // 加州海岸：系统蓝强调色
-                .tint(AppTheme.accent)
+                // 强调色跟随当前主题
+                .tint(Color(nsColor: themeManager.palette.accent))
+                .onAppear {
+                    // 截图模式：STYPST_CAPTURE=1 时遍历 4 主题 + 2 外观渲染主窗口后退出
+                    if ScreenshotCapture.isEnabled {
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .seconds(2))
+                            await ScreenshotCapture.run(workspace: workspace, themeManager: themeManager)
+                            NSApp.terminate(nil)
+                        }
+                    }
+                }
         }
         .windowStyle(.hiddenTitleBar)
         .windowToolbarStyle(.unified)
@@ -24,6 +42,24 @@ struct STypstApp: App {
                     .keyboardShortcut("o", modifiers: .command)
                 Button("打开文件夹…") { workspace.openFolderPanel() }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
+                Menu("打开最近") {
+                    if workspace.recents.items.isEmpty {
+                        Text("没有最近文件")
+                    } else {
+                        ForEach(workspace.recents.items) { item in
+                            Button {
+                                workspace.openRecent(item)
+                            } label: {
+                                Text(item.displayName)
+                            }
+                            .disabled(!item.exists)
+                        }
+                        Divider()
+                        Button("清除最近") {
+                            workspace.recents.clear()
+                        }
+                    }
+                }
                 Divider()
                 Button("存储") { workspace.saveFile() }
                     .keyboardShortcut("s", modifiers: .command)
@@ -36,6 +72,7 @@ struct STypstApp: App {
         // 设置场景：自动获得 ⌘, 快捷键与"设置…"菜单项。
         Settings {
             SettingsView()
+                .environmentObject(themeManager)
         }
     }
 }

@@ -25,6 +25,7 @@ final class DocumentState: ObservableObject, Identifiable {
     let syncScroll = SyncScrollCoordinator()
 
     private var debounceTask: Task<Void, Never>?
+    private var autoSaveTask: Task<Void, Never>?
 
     var errorCount: Int { diagnostics.filter { $0.severity == "error" }.count }
 
@@ -53,9 +54,12 @@ final class DocumentState: ObservableObject, Identifiable {
     // MARK: - Text updates
 
     /// Called by the editor bridge whenever the text changes.
+    ///
+    /// 触发两件去抖任务：
+    /// 1. 预览文本同步（默认 250ms 可在设置页改）
+    /// 2. 自动保存（如果开启 + 已有文件路径，默认 1500ms）
     func textDidChange() {
         isDirty = true
-        // 编译延迟可在设置页调整（未设置时默认 250ms）。
         let stored = UserDefaults.standard.double(forKey: "compileDebounceMs")
         let debounceMs = stored > 0 ? Int(stored) : 250
         debounceTask?.cancel()
@@ -64,6 +68,33 @@ final class DocumentState: ObservableObject, Identifiable {
             guard !Task.isCancelled, let self else { return }
             self.previewText = self.text
         }
+        // 自动保存：仅在有文件路径时触发
+        if autoSaveEnabled, fileURL != nil {
+            autoSaveTask?.cancel()
+            autoSaveTask = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(1500))
+                guard !Task.isCancelled, let self else { return }
+                self.autoSaveSilently()
+            }
+        }
+    }
+
+    /// 静默保存（不弹 alert，写失败时只在控制台留痕）。
+    /// 自动保存不应该打扰用户；手动 ⌘S 仍走 ``save()``，会弹错误。
+    private func autoSaveSilently() {
+        guard let url = fileURL else { return }
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            isDirty = false
+        } catch {
+            NSLog("STypst auto-save failed for \(url.path): \(error)")
+        }
+    }
+
+    // 自动保存开关：默认开，可在设置页关。
+    var autoSaveEnabled: Bool {
+        let stored = UserDefaults.standard.object(forKey: "autoSaveEnabled") as? Bool
+        return stored ?? true
     }
 
     // MARK: - Save

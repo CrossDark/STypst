@@ -84,7 +84,7 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
             // 编译前确保源码引用的 @preview 包已缓存（首次触发下载）。
             let refs = PackageService.referencedPackages(in: text)
             let failures = await PackageService.ensureCached(packages: refs)
-            var result = TypstCore.compileHTML(text, root: root, main: main, packages: packagesDir)
+            var result = await TypstCompiler.compile(text, root: root, main: main, packages: packagesDir)
             for (ref, error) in failures {
                 result.diagnostics.append(TypstDiagnostic(
                     line: 0, column: 0, severity: "error",

@@ -4,6 +4,7 @@ import SwiftUI
 /// 末尾「+」新建文档。背景使用液态玻璃。
 struct TabBarView: View {
     @ObservedObject var workspace: WorkspaceState
+    @Environment(\.appTheme) private var theme
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -33,7 +34,7 @@ struct TabBarView: View {
             .padding(.horizontal, 4)
         }
         .frame(height: 30)
-        .background(GlassBackground())
+        .background(theme.surfaceColor)
     }
 }
 
@@ -43,19 +44,20 @@ private struct TabItemView: View {
     let isSelected: Bool
     let onSelect: () -> Void
     let onClose: () -> Void
+    @Environment(\.appTheme) private var theme
 
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: iconName)
                 .font(.system(size: 10))
-                .foregroundStyle(isSelected ? Color(nsColor: AppTheme.accentNS) : .secondary)
+                .foregroundStyle(isSelected ? theme.accentColor : .secondary)
             Text(doc.displayName)
                 .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
                 .lineLimit(1)
                 .frame(maxWidth: 140)
             if doc.isDirty {
                 Circle()
-                    .fill(Color(nsColor: AppTheme.warningNS))
+                    .fill(theme.warningColor)
                     .frame(width: 6, height: 6)
                     .help("有未存储的更改")
             }
@@ -74,7 +76,7 @@ private struct TabItemView: View {
         .padding(.vertical, 4)
         .background(
             RoundedRectangle(cornerRadius: 6)
-                .fill(isSelected ? Color(nsColor: AppTheme.accentNS).opacity(0.16) : Color.clear)
+                .fill(isSelected ? theme.accentColor.opacity(0.16) : Color.clear)
         )
         .contentShape(Rectangle())
         .onTapGesture(perform: onSelect)
@@ -84,6 +86,7 @@ private struct TabItemView: View {
         switch doc.language {
         case .typst: return "doc.text"
         case .markdown: return "doc.richtext"
+        case .wikidot: return "globe" // FTML 走 wikidot 网站风，用 globe 标识
         case .plain: return "doc"
         }
     }

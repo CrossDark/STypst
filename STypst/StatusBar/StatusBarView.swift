@@ -14,6 +14,7 @@ private struct StatusBarContent: View {
     @ObservedObject var workspace: WorkspaceState
     @ObservedObject var doc: DocumentState
     @ObservedObject var git: GitService
+    @Environment(\.appTheme) private var theme
 
     init(workspace: WorkspaceState, doc: DocumentState) {
         self.workspace = workspace
@@ -28,10 +29,10 @@ private struct StatusBarContent: View {
             }
             if doc.errorCount > 0 {
                 Label("\(doc.errorCount)", systemImage: "xmark.circle.fill")
-                    .foregroundStyle(Color(nsColor: AppTheme.errorNS))
+                    .foregroundStyle(theme.errorColor)
             } else if !doc.diagnostics.isEmpty {
                 Label("\(doc.diagnostics.count)", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(Color(nsColor: AppTheme.warningNS))
+                    .foregroundStyle(theme.warningColor)
             }
             if doc.isDirty {
                 Circle()
@@ -49,11 +50,32 @@ private struct StatusBarContent: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: 320, alignment: .trailing)
+                    .frame(maxWidth: 280, alignment: .trailing)
             }
+            // DEBUG: 显示当前 dylib build 时间,方便确认跑的是新代码
+            Divider().frame(height: 12)
+            Text("build \(Self.buildTag)")
+                .font(.system(size: 9, design: .monospaced))
+                .foregroundStyle(.tertiary)
+                .help("当前 STypst.app 的 dylib build 时间(精确到分钟)。如果落后于 git HEAD 说明 dylib 没重载")
         }
         .font(.system(size: 11, design: .monospaced))
         .padding(.horizontal, 10)
-        .background(GlassBackground()) // 液态玻璃状态栏
+        .background(theme.surfaceColor)
     }
+
+    /// build 时静态算好 — 每次 build dylib 时这个值会变,
+    /// 用户看时间戳就能判断自己跑的是不是最新 dylib
+    /// 读 dylib 的 file modification time(每次 build 会变)
+    private static let buildTag: String = {
+        let main = Bundle.main.executableURL?.path ?? ""
+        let dylib = (main as NSString).deletingLastPathComponent + "/STypst.debug.dylib"
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: dylib),
+              let mtime = attrs[.modificationDate] as? Date else {
+            return "?"
+        }
+        let f = DateFormatter()
+        f.dateFormat = "MM-dd HH:mm"
+        return f.string(from: mtime)
+    }()
 }

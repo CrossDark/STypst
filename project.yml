@@ -35,6 +35,20 @@ targets:
       - package: CodeEditLanguages
       - package: swift-markdown
         product: Markdown
+    preBuildScripts:
+      - name: "Sync tree-sitter overrides"
+        script: |
+          if [ -x "${SRCROOT}/Scripts/sync-tree-sitter-queries.sh" ]; then
+            "${SRCROOT}/Scripts/sync-tree-sitter-queries.sh"
+          fi
+        basedOnDependencyAnalysis: false
+    postBuildScripts:
+      - name: "Sync built STypst.app to /Applications + Xcode DerivedData"
+        script: |
+          if [ -x "${SRCROOT}/Scripts/sync-built-stypst.sh" ]; then
+            "${SRCROOT}/Scripts/sync-built-stypst.sh"
+          fi
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.stypst.app

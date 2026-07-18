@@ -3,15 +3,21 @@ import Foundation
 import UniformTypeIdentifiers
 
 /// Language of the currently edited document.
+///
+/// FTML（Wikidot markup）目前没有现成 tree-sitter grammar，所以走 .plain
+/// 走无高亮；后续若想给 FTML 写正式高亮，需要新加一个 SPM grammar 包
+/// 或 fork CodeEditLanguages 加上 FTML 节点定义。
 enum FileLanguage: String {
     case typst
     case markdown
+    case wikidot       // FTML (Wikidot markup)
     case plain
 
     init(url: URL?) {
         switch url?.pathExtension.lowercased() {
         case "typ": self = .typst
         case "md", "markdown": self = .markdown
+        case "ftml", "wikidot": self = .wikidot
         default: self = .plain
         }
     }
@@ -20,6 +26,7 @@ enum FileLanguage: String {
         switch self {
         case .typst: return "Typst"
         case .markdown: return "Markdown"
+        case .wikidot: return "FTML (Wikidot)"
         case .plain: return "纯文本"
         }
     }
@@ -57,6 +64,7 @@ final class WorkspaceState: ObservableObject {
 
     let git = GitService()
     let fileTree = FileTreeModel()
+    let recents = RecentFilesService()
 
     /// Single-file mode hides navigator/git panels entirely.
     var isSingleFileMode: Bool { folderURL == nil }
@@ -67,6 +75,30 @@ final class WorkspaceState: ObservableObject {
             return selected
         }
         return documents[0]
+    }
+
+    /// 欢迎页应当出现的条件：未打开文件夹、没有任何文档。
+    /// 修正：之前要求"未保存+未编辑"也走 WelcomeView，结果空未命名文档不 mount
+    /// EditorView，导致语法高亮/补全/状态栏错乱。现在改成"没文档时才显示 welcome"，
+    /// 有任意文档（含空未命名）都进 EditorView。
+    var shouldShowWelcome: Bool {
+        guard folderURL == nil else { return false }
+        return documents.isEmpty
+    }
+
+    /// 打开最近列表里的某条（菜单/welcome 都会用）。
+    func openRecent(_ item: RecentItem) {
+        switch item.kind {
+        case .file:
+            folderURL = nil
+            git.setFolder(nil)
+            open(url: item.url)
+        case .folder:
+            folderURL = item.url
+            fileTree.load(root: item.url)
+            git.setFolder(item.url)
+        }
+        recents.add(url: item.url, kind: item.kind)
     }
 
     init() {
@@ -143,6 +175,7 @@ final class WorkspaceState: ObservableObject {
         // Direct file open => single-file mode (side bars hidden).
         folderURL = nil
         git.setFolder(nil)
+        recents.add(url: url, kind: .file)
         open(url: url)
     }
 
@@ -155,6 +188,7 @@ final class WorkspaceState: ObservableObject {
         folderURL = url
         fileTree.load(root: url)
         git.setFolder(url)
+        recents.add(url: url, kind: .folder)
     }
 
     func saveFile() {
