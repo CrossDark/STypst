@@ -34,11 +34,27 @@ extension ThemePalette {
     var backgroundColor: Color { Color(nsColor: background) }
     /// 面板/侧栏/状态栏底色，比 background 略浮起，让 chrome 不与编辑区糊在一起。
     var surfaceColor: Color { Color(nsColor: surface) }
+    /// 弹窗 / popover / 嵌套面板底色，比 surface 再浮一级。
+    var elevatedSurfaceColor: Color { Color(nsColor: elevatedSurface) }
+    /// 面板头底色（比 surface 再略深/略浅）。
+    var panelHeaderColor: Color { Color(nsColor: panelHeader) }
+    var borderColor: Color { Color(nsColor: border) }
+    var dividerColor: Color { Color(nsColor: divider) }
+    var shadowColor: Color { Color(nsColor: shadow) }
     var textColor: Color { Color(nsColor: text) }
     var mutedColor: Color { Color(nsColor: mutedText) }
     var accentColor: Color { Color(nsColor: accent) }
     var errorColor: Color { Color(nsColor: error) }
     var warningColor: Color { Color(nsColor: warning) }
+    var infoColor: Color { Color(nsColor: info) }
+    var successColor: Color { Color(nsColor: success) }
+    var caretColor: Color { Color(nsColor: caret) }
+    var findHighlightColor: Color { Color(nsColor: findHighlight) }
+    var codeBackgroundColor: Color { Color(nsColor: codeBackground) }
+    var badgeAccentBackgroundColor: Color { Color(nsColor: badgeAccentBackground) }
+    var badgeAccentTextColor: Color { Color(nsColor: badgeAccentText) }
+    var badgeNeutralBackgroundColor: Color { Color(nsColor: badgeNeutralBackground) }
+    var badgeNeutralTextColor: Color { Color(nsColor: badgeNeutralText) }
 }
 
 // MARK: - 液态玻璃背景（TabBarView 等用）
