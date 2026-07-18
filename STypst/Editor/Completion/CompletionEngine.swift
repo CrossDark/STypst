@@ -94,8 +94,17 @@ struct CompletionEngine {
         }
 
         // 2. 关键字 / 函数 / 模块（prefix 匹配）
+        // Typst 习惯:输入 `#` 弹所有 typst 关键字+函数+snippet 列表
+        // 输入 `#if` 时用去掉 `#` 的部分做 prefix
+        let lookupP: String = p.hasPrefix("#") ? String(p.dropFirst()) : p
+        let pIsHashTrigger: Bool = p == "#"
         for entry in staticEntries {
-            if entry.text.lowercased().hasPrefix(p), seen.insert(entry.text).inserted {
+            // p == "#": 把所有 typst 关键字/函数全列出来(无 prefix 过滤)
+            // p == "#xxx" 或 p == "xxx": hasPrefix 匹配去掉 # 后的 lookupP
+            let matches = pIsHashTrigger
+                ? true
+                : entry.text.lowercased().hasPrefix(lookupP)
+            if matches, seen.insert(entry.text).inserted {
                 results.append(Suggestion(
                     id: "static-\(entry.text)", text: entry.text,
                     kind: entry.kind, detail: entry.detail, cursorOffset: nil,
@@ -105,9 +114,11 @@ struct CompletionEngine {
         }
 
         // 3. CamelHumps + subsequence fuzzy（prefix >= 2 时启用，>=3 更激进）
-        if p.count >= 2 {
+        //    # 开头时用去掉 # 的部分做 fuzzy
+        let fuzzyP = lookupP
+        if (pIsHashTrigger || p.count >= 2), fuzzyP.count >= 2 {
             for word in extractWords(from: fullText) where !seen.contains(word) {
-                if camelHumpsMatch(pattern: p, in: word), seen.insert(word).inserted {
+                if camelHumpsMatch(pattern: fuzzyP, in: word), seen.insert(word).inserted {
                     results.append(Suggestion(
                         id: "fuzzy-\(word)", text: word,
                         kind: .word, detail: "fuzzy", cursorOffset: nil
@@ -115,7 +126,7 @@ struct CompletionEngine {
                 }
             }
             for entry in staticEntries where !seen.contains(entry.text) {
-                if camelHumpsMatch(pattern: p, in: entry.text),
+                if camelHumpsMatch(pattern: fuzzyP, in: entry.text),
                    seen.insert(entry.text).inserted {
                     results.append(Suggestion(
                         id: "fuzzy-\(entry.text)", text: entry.text,
@@ -126,17 +137,24 @@ struct CompletionEngine {
             }
         }
 
-        // 4. Snippet 匹配：若 prefix 完全等于 snippet 触发词，把它放最前
-        for snip in snippets where snip.trigger == p {
-            let (clean, cursorOff, selLen) = snip.parseBody()
-            results.insert(Suggestion(
-                id: "snip-\(snip.trigger)",
-                text: clean,
-                kind: .snippet,
-                detail: snip.detail,
-                cursorOffset: cursorOff,
-                selectionLength: selLen
-            ), at: 0)
+        // 4. Snippet 匹配：prefix 完全等于触发词时，把 snippet 放最前
+        // Typst/Markdown 习惯:输入 `#if` 触发 if 块,自动去掉前缀 `#`
+        // 同样 `>quote` 触发 markdown quote 等。所以匹配两种形式:
+        //   - prefix == trigger
+        //   - prefix == "#" + trigger  (Typst)
+        for snip in snippets {
+            let pNoHash = p.hasPrefix("#") ? String(p.dropFirst()) : p
+            if snip.trigger == p || snip.trigger == pNoHash {
+                let (clean, cursorOff, selLen) = snip.parseBody()
+                results.insert(Suggestion(
+                    id: "snip-\(snip.trigger)",
+                    text: clean,
+                    kind: .snippet,
+                    detail: snip.detail,
+                    cursorOffset: cursorOff,
+                    selectionLength: selLen
+                ), at: 0)
+            }
         }
 
         // snippet 永远最前；其余按 text 长度 + 字母序

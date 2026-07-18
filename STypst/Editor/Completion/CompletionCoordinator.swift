@@ -311,10 +311,15 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
     @MainActor
     private func currentWordAndPostfix(nsText: NSString, cursor: Int) -> (Int, String, String?) {
         var start = cursor
-        let charset = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-"))
+        // Typst 习惯: `#xxx` 是一个完整标识符,所以 `#` 也算 word 字符
+        let wordCharset = CharacterSet.alphanumerics
+            .union(CharacterSet(charactersIn: "_-#"))
+        // postfix suffix 用纯字母 + `_`(去掉 `#`),避免 `#img.if` 被误判为 postfix
+        let postfixSuffixCharset = CharacterSet.alphanumerics
+            .union(CharacterSet(charactersIn: "_"))
         while start > 0 {
             let prev = nsText.substring(with: NSRange(location: start - 1, length: 1))
-            if prev.rangeOfCharacter(from: charset.inverted) != nil { break }
+            if prev.rangeOfCharacter(from: wordCharset.inverted) != nil { break }
             start -= 1
         }
         let fullWord = nsText.substring(with: NSRange(location: start, length: cursor - start))
@@ -325,9 +330,9 @@ final class CompletionCoordinator: NSObject, TextViewCoordinator, ObservableObje
            fullWord.index(after: dotIdx) < fullWord.endIndex {
             let afterDot = fullWord.index(after: dotIdx)
             let suffix = String(fullWord[afterDot...])
-            // 后缀必须全是字母（标识符字符），否则不当 postfix
+            // 后缀必须全是字母(标识符字符),否则不当 postfix
             if !suffix.isEmpty,
-               suffix.unicodeScalars.allSatisfy({ charset.contains($0) }) {
+               suffix.unicodeScalars.allSatisfy({ postfixSuffixCharset.contains($0) }) {
                 let prefix = String(fullWord[..<dotIdx])
                 return (start, prefix, suffix)
             }
