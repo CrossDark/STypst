@@ -61,17 +61,24 @@ struct EditorView: View {
 
     /// 把 ThemePalette 转为 CodeEditSourceEditor 需要的 EditorTheme。
     ///
-    /// 关键：直接传 dynamic NSColor（不要 `usingColorSpace(.sRGB)` 提前 evaluate）。
-    /// 提前 evaluate 会让 dynamic provider 失去 current appearance context，
-    /// 在外观不匹配时拿到错误分支（亮色模式解析到深色版 → 字色全灰）。
-    /// CodeEditSourceEditor 内部在 apply 颜色时会按 view 的 effectiveAppearance
-    /// 重新解析，所以传 dynamic 是正确的。
+    /// 颜色处理的两条规则:
+    /// 1. **background 必须用 static func rgb() 提前 evaluate**:CodeEditSourceEditor 的
+    ///    `MinimapView.setTheme` 调 `-[NSColor brightnessComponent]` 判断 light/dark,
+    ///    dynamic NSColor 会抛 NSException 触发 Swift segfault。
+    /// 2. **其他色(text / keyword / string 等)保持 dynamic**:EditorView.body 是
+    ///    SwiftUI view 上下文之外,提前 evaluate 拿不到 effectiveAppearance,
+    ///    会把 light 模式解析成 dark 版(浅色主题下字色全灰)。
+    ///    NSTextStorage 渲染 .foregroundColor 时会按 view effectiveAppearance 重新 evaluate。
     private static func editorTheme(from palette: ThemePalette) -> EditorTheme {
-        EditorTheme(
-            text: .init(color: palette.text),
-            insertionPoint: palette.accent, // 主题特色：强调色光标
+        // 提前 evaluate 静态色（仅给 MinimapView 用）
+        func rgb(_ color: NSColor) -> NSColor {
+            color.usingColorSpace(.deviceRGB) ?? color
+        }
+        return EditorTheme(
+            text: .init(color: palette.text),  // dynamic — render 时按 view appearance 解析
+            insertionPoint: palette.accent,
             invisibles: .init(color: palette.invisibles),
-            background: palette.background,
+            background: rgb(palette.background),  // static — MinimapView 不会踩
             lineHighlight: palette.lineHighlight,
             selection: palette.selection,
             keywords: .init(color: palette.keyword),
