@@ -77,13 +77,13 @@ final class WorkspaceState: ObservableObject {
         return documents[0]
     }
 
-    /// 欢迎页应当出现的条件：未打开文件夹，且当前标签页是「未保存、未编辑」的占位文档。
-    /// 有这个条件，MainWindowView 会用 WelcomeView 替代编辑区。
+    /// 欢迎页应当出现的条件：未打开文件夹、没有任何文档。
+    /// 修正：之前要求"未保存+未编辑"也走 WelcomeView，结果空未命名文档不 mount
+    /// EditorView，导致语法高亮/补全/状态栏错乱。现在改成"没文档时才显示 welcome"，
+    /// 有任意文档（含空未命名）都进 EditorView。
     var shouldShowWelcome: Bool {
         guard folderURL == nil else { return false }
-        guard let id = selectedDocumentID,
-              let doc = documents.first(where: { $0.id == id }) else { return true }
-        return doc.fileURL == nil && doc.text.isEmpty
+        return documents.isEmpty
     }
 
     /// 打开最近列表里的某条（菜单/welcome 都会用）。
