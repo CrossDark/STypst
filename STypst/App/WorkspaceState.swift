@@ -3,15 +3,21 @@ import Foundation
 import UniformTypeIdentifiers
 
 /// Language of the currently edited document.
+///
+/// FTML（Wikidot markup）目前没有现成 tree-sitter grammar，所以走 .plain
+/// 走无高亮；后续若想给 FTML 写正式高亮，需要新加一个 SPM grammar 包
+/// 或 fork CodeEditLanguages 加上 FTML 节点定义。
 enum FileLanguage: String {
     case typst
     case markdown
+    case wikidot       // FTML (Wikidot markup)
     case plain
 
     init(url: URL?) {
         switch url?.pathExtension.lowercased() {
         case "typ": self = .typst
         case "md", "markdown": self = .markdown
+        case "ftml", "wikidot": self = .wikidot
         default: self = .plain
         }
     }
@@ -20,6 +26,7 @@ enum FileLanguage: String {
         switch self {
         case .typst: return "Typst"
         case .markdown: return "Markdown"
+        case .wikidot: return "FTML (Wikidot)"
         case .plain: return "纯文本"
         }
     }

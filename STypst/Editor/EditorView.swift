@@ -20,10 +20,12 @@ struct EditorView: View {
     }
 
     /// CodeEditLanguages 的 Typst 语法由内置 tree-sitter-typst（vendored）提供。
+    /// FTML 没有现成 grammar，先走 .default（无高亮）。
     private var codeLanguage: CodeLanguage {
         switch doc.language {
         case .markdown: return .markdown
         case .typst: return .typst
+        case .wikidot: return .default
         case .plain: return .default
         }
     }

@@ -14,6 +14,13 @@ struct PreviewView: View {
                 MarkdownPreviewView(doc: doc)
             case .typst:
                 TypstPreviewView(workspace: workspace, doc: doc)
+            case .wikidot:
+                // FTML 没有内嵌渲染器，提示用户用 Wikidot 网站或第三方工具
+                ContentUnavailableView(
+                    "FTML 无内嵌预览",
+                    systemImage: "globe",
+                    description: Text("Wikidot/FTML 目前没有内嵌渲染器。\n可用本工具编辑；用 Wikidot 站点预览。")
+                )
             case .plain:
                 ContentUnavailableView(
                     "无预览",

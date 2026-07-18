@@ -86,6 +86,7 @@ private struct TabItemView: View {
         switch doc.language {
         case .typst: return "doc.text"
         case .markdown: return "doc.richtext"
+        case .wikidot: return "globe" // FTML 走 wikidot 网站风，用 globe 标识
         case .plain: return "doc"
         }
     }
