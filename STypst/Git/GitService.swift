@@ -22,6 +22,13 @@ struct GitRemote: Identifiable, Equatable {
     let url: String
 }
 
+/// One entry from `git branch --format`（用 name 做 id，isCurrent 标当前分支）。
+struct GitBranch: Identifiable, Equatable, Hashable {
+    var id: String { name }
+    let name: String
+    let isCurrent: Bool
+}
+
 /// Shell-based git facade，覆盖 git 面板所需的所有操作：
 /// - 状态/日志/提交（已有）
 /// - 远程管理（list/add/remove）
@@ -35,6 +42,7 @@ final class GitService: ObservableObject {
     @Published var changes: [GitChange] = []
     @Published var commits: [GitCommit] = []
     @Published var remotes: [GitRemote] = []
+    @Published var branches: [GitBranch] = []
     @Published var isRepository = false
     @Published var lastError: String?
     /// 当前正在跑的同步操作（push/pull/fetch），用于 UI 按钮的 loading 态。
@@ -55,6 +63,7 @@ final class GitService: ObservableObject {
         changes = []
         commits = []
         remotes = []
+        branches = []
         isRepository = false
         syncing = nil
         guard repoPath != nil else { return }
@@ -94,6 +103,7 @@ final class GitService: ObservableObject {
 
         // 远程列表
         await refreshRemotes()
+        await refreshBranches()
     }
 
     private func refreshRemotes() async {
@@ -120,6 +130,23 @@ final class GitService: ObservableObject {
         remotes = seen
             .map { GitRemote(name: $0.key, url: $0.value) }
             .sorted { $0.name < $1.name }
+    }
+
+    private func refreshBranches() async {
+        guard let repoPath else { return }
+        // --format: %(HEAD) %(refname:short) —— "* main" / "  dev" 之类
+        let (code, out) = await runGit(
+            ["branch", "--format", "%(HEAD) %(refname:short)"],
+            in: repoPath
+        )
+        guard code == 0 else { branches = []; return }
+        branches = out.split(separator: "\n", omittingEmptySubsequences: true).compactMap { line in
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { return nil }
+            let isCurrent = trimmed.hasPrefix("*")
+            let name = trimmed.dropFirst().trimmingCharacters(in: .whitespaces)
+            return GitBranch(name: name, isCurrent: isCurrent)
+        }
     }
 
     // MARK: - 提交
@@ -218,6 +245,70 @@ final class GitService: ObservableObject {
         defer { syncing = nil }
         lastError = nil
         let (code, out) = await runGit(["fetch", "--all", "--prune"], in: repoPath)
+        if code != 0 { lastError = out }
+        await refresh()
+    }
+
+    // MARK: - Init / Clone
+
+    /// 在 repoPath 目录里 `git init`（目录已存在但没 .git 时使用）。
+    func initRepo() async {
+        guard let repoPath else { return }
+        lastError = nil
+        let (code, out) = await runGit(["init"], in: repoPath)
+        if code != 0 { lastError = out }
+        await refresh()
+    }
+
+    /// `git clone <url> <directory>` —— 在指定目录（已存在空文件夹）里克隆。
+    /// parent 用来设置 cwd（git clone 的目标必须是 cwd 的子目录）。
+    func clone(url: String, into directoryName: String, parent: URL) async {
+        lastError = nil
+        let (code, out) = await runGit(
+            ["clone", url, directoryName],
+            in: parent.path
+        )
+        if code != 0 { lastError = out }
+    }
+
+    // MARK: - 分支
+
+    /// 切换到已存在的分支。
+    func checkout(branch name: String) async {
+        guard let repoPath else { return }
+        lastError = nil
+        let (code, out) = await runGit(["checkout", name], in: repoPath)
+        if code != 0 { lastError = out }
+        await refresh()
+    }
+
+    /// 基于当前 HEAD 创建一个新分支（不切换），或同时切换。
+    /// - Parameter checkout: true 时新建后立即切换
+    func createBranch(name: String, checkout: Bool = true) async {
+        guard let repoPath else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else {
+            lastError = "分支名不能为空"
+            return
+        }
+        lastError = nil
+        var args = ["branch", trimmed]
+        if checkout { args.append("--") }  // placeholder for clarity
+        // git branch 创建不切换；git checkout -b 同时创建+切换
+        let actualArgs: [String] = checkout ? ["checkout", "-b", trimmed] : ["branch", trimmed]
+        _ = args
+        let (code, out) = await runGit(actualArgs, in: repoPath)
+        if code != 0 { lastError = out }
+        await refresh()
+    }
+
+    /// 删除分支（拒绝删除当前所在分支，UI 也不应提供此入口）。
+    /// - Parameter force: true 时用 -D（强删未合并分支），false 时用 -d
+    func deleteBranch(name: String, force: Bool = false) async {
+        guard let repoPath else { return }
+        lastError = nil
+        let flag = force ? "-D" : "-d"
+        let (code, out) = await runGit(["branch", flag, name], in: repoPath)
         if code != 0 { lastError = out }
         await refresh()
     }

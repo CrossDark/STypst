@@ -11,6 +11,9 @@ struct GitPanelView: View {
     @State private var commitMessage = ""
     @State private var showingAddRemote = false
     @State private var remoteToDelete: GitRemote?
+    @State private var showingBranchList = false
+    @State private var showingNewBranch = false
+    @State private var branchToDelete: GitBranch?
 
     init(workspace: WorkspaceState) {
         self.workspace = workspace
@@ -25,16 +28,36 @@ struct GitPanelView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(theme.accentColor)
                 if git.isRepository {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(git.branch)
-                            .font(.system(size: 12, weight: .semibold))
-                            .lineLimit(1)
-                        if !git.upstream.isEmpty {
-                            Text("↑ \(git.upstream)")
-                                .font(.system(size: 9, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                    Button {
+                        showingBranchList = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                HStack(spacing: 3) {
+                                    Text(git.branch)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(Color.primary)
+                                    Image(systemName: "chevron.up.chevron.down")
+                                        .font(.system(size: 8, weight: .semibold))
+                                        .foregroundStyle(.secondary)
+                                }
+                                if !git.upstream.isEmpty {
+                                    Text("↑ \(git.upstream)")
+                                        .font(.system(size: 9, design: .monospaced))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                            }
                         }
+                    }
+                    .buttonStyle(.plain)
+                    .help("切换分支")
+                    .popover(isPresented: $showingBranchList) {
+                        BranchListPopover(
+                            git: git,
+                            showingNewBranch: $showingNewBranch,
+                            branchToDelete: $branchToDelete
+                        )
                     }
                 } else {
                     Text("Git")
@@ -63,13 +86,21 @@ struct GitPanelView: View {
 
             if !git.isRepository {
                 Spacer()
-                VStack(spacing: 6) {
+                VStack(spacing: 10) {
                     Image(systemName: "arrow.triangle.branch")
                         .font(.system(size: 22))
                         .foregroundStyle(.tertiary)
                     Text("不是 Git 仓库")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
+                    Button {
+                        Task { await git.initRepo() }
+                    } label: {
+                        Label("初始化 Git 仓库", systemImage: "plus.circle")
+                            .font(.system(size: 12))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
                 Spacer()
             } else {
@@ -161,6 +192,9 @@ struct GitPanelView: View {
         .sheet(isPresented: $showingAddRemote) {
             AddRemoteSheet(git: git)
         }
+        .sheet(isPresented: $showingNewBranch) {
+            NewBranchSheet(git: git)
+        }
         .alert(
             "删除远程？",
             isPresented: Binding(
@@ -178,6 +212,30 @@ struct GitPanelView: View {
             Button("取消", role: .cancel) { remoteToDelete = nil }
         } message: { remote in
             Text("将删除远程 \"\(remote.name)\"。本地代码不受影响。")
+        }
+        .alert(
+            "删除分支？",
+            isPresented: Binding(
+                get: { branchToDelete != nil },
+                set: { if !$0 { branchToDelete = nil } }
+            ),
+            presenting: branchToDelete
+        ) { branch in
+            Button("强制删除", role: .destructive) {
+                Task {
+                    await git.deleteBranch(name: branch.name, force: true)
+                    branchToDelete = nil
+                }
+            }
+            Button("删除（已合并）") {
+                Task {
+                    await git.deleteBranch(name: branch.name, force: false)
+                    branchToDelete = nil
+                }
+            }
+            Button("取消", role: .cancel) { branchToDelete = nil }
+        } message: { branch in
+            Text("将删除分支 \"\(branch.name)\"。如果分支还有未合并的提交，需要强制删除。")
         }
     }
 
@@ -302,5 +360,161 @@ private struct AddRemoteSheet: View {
         }
         .padding(20)
         .frame(width: 380)
+    }
+}
+
+// MARK: - 分支列表 popover
+
+private struct BranchListPopover: View {
+    @ObservedObject var git: GitService
+    @Binding var showingNewBranch: Bool
+    @Binding var branchToDelete: GitBranch?
+    @Environment(\.appTheme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                TextField("搜索分支", text: $search)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+
+            Divider()
+
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(filteredBranches) { branch in
+                        branchRow(branch)
+                    }
+                }
+            }
+            .frame(maxHeight: 240)
+
+            Divider()
+
+            HStack {
+                Button {
+                    showingNewBranch = true
+                    dismiss()
+                } label: {
+                    Label("新建分支…", systemImage: "plus")
+                        .font(.system(size: 11))
+                }
+                .buttonStyle(.borderless)
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+        }
+        .frame(width: 260)
+        .background(theme.surfaceColor)
+    }
+
+    private var filteredBranches: [GitBranch] {
+        guard !search.isEmpty else { return git.branches }
+        let q = search.lowercased()
+        return git.branches.filter { $0.name.lowercased().contains(q) }
+    }
+
+    private func branchRow(_ branch: GitBranch) -> some View {
+        HStack(spacing: 6) {
+            if branch.isCurrent {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(theme.accentColor)
+                    .frame(width: 12)
+            } else {
+                Spacer().frame(width: 12)
+            }
+            Text(branch.name)
+                .font(.system(size: 12, design: branch.isCurrent ? .default : .monospaced))
+                .fontWeight(branch.isCurrent ? .semibold : .regular)
+                .lineLimit(1)
+            Spacer()
+            if !branch.isCurrent {
+                Button {
+                    branchToDelete = branch
+                    dismiss()
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .help("删除分支")
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if !branch.isCurrent {
+                Task { await git.checkout(branch: branch.name) }
+                dismiss()
+            }
+        }
+    }
+}
+
+// MARK: - 新建分支 sheet
+
+private struct NewBranchSheet: View {
+    @ObservedObject var git: GitService
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.appTheme) private var theme
+    @State private var name = ""
+    @State private var checkout = true
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("新建分支")
+                .font(.headline)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("分支名")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                TextField("feature/xxx", text: $name)
+                    .textFieldStyle(.roundedBorder)
+            }
+
+            Toggle("创建后立即切换", isOn: $checkout)
+                .font(.system(size: 11))
+
+            if let error {
+                Text(error)
+                    .font(.system(size: 11))
+                    .foregroundStyle(theme.errorColor)
+            }
+
+            HStack {
+                Spacer()
+                Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("创建") {
+                    Task {
+                        await git.createBranch(name: name, checkout: checkout)
+                        if git.lastError == nil {
+                            dismiss()
+                        } else {
+                            error = git.lastError
+                        }
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent)
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 340)
     }
 }

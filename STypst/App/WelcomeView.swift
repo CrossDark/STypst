@@ -5,6 +5,7 @@ import SwiftUI
 struct WelcomeView: View {
     @EnvironmentObject var workspace: WorkspaceState
     @Environment(\.appTheme) private var theme
+    @State private var showingCloneSheet = false
 
     var body: some View {
         ZStack {
@@ -18,6 +19,9 @@ struct WelcomeView: View {
             }
             .padding(.horizontal, 60)
             .padding(.vertical, 40)
+        }
+        .sheet(isPresented: $showingCloneSheet) {
+            CloneRepoSheet(workspace: workspace)
         }
     }
 
@@ -58,6 +62,13 @@ struct WelcomeView: View {
                 theme: theme
             ) {
                 workspace.openFolderPanel()
+            }
+            WelcomeActionButton(
+                title: "克隆仓库…",
+                systemImage: "arrow.down.circle",
+                theme: theme
+            ) {
+                showingCloneSheet = true
             }
         }
     }
@@ -168,5 +179,104 @@ private struct WelcomeActionButton: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(theme.accentColor)
+    }
+}
+
+// MARK: - 克隆仓库 sheet
+
+private struct CloneRepoSheet: View {
+    @ObservedObject var workspace: WorkspaceState
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.appTheme) private var theme
+    @State private var url = ""
+    @State private var directoryName = ""
+    @State private var error: String?
+    @State private var isCloning = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("克隆 Git 仓库")
+                .font(.headline)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("仓库 URL")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                TextField("git@github.com:user/repo.git", text: $url)
+                    .textFieldStyle(.roundedBorder)
+                    .onChange(of: url) { _, newValue in
+                        if directoryName.isEmpty {
+                            directoryName = inferDirectoryName(from: newValue)
+                        }
+                    }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("克隆到")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                Text(directoryName.isEmpty ? "（从 URL 推断，点确认后选父目录）" : directoryName)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(directoryName.isEmpty ? .secondary : .primary)
+            }
+
+            if let error {
+                Text(error)
+                    .font(.system(size: 11))
+                    .foregroundStyle(theme.errorColor)
+                    .lineLimit(3)
+            }
+
+            HStack {
+                Spacer()
+                Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                    .disabled(isCloning)
+                Button {
+                    Task { await performClone() }
+                } label: {
+                    if isCloning {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text("克隆")
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent)
+                .disabled(url.trimmingCharacters(in: .whitespaces).isEmpty
+                          || directoryName.isEmpty || isCloning)
+            }
+        }
+        .padding(20)
+        .frame(width: 460)
+    }
+
+    private func inferDirectoryName(from url: String) -> String {
+        let trimmed = url.trimmingCharacters(in: .whitespaces)
+        if let last = trimmed.split(separator: "/").last.map(String.init) {
+            return last.hasSuffix(".git") ? String(last.dropLast(4)) : last
+        }
+        return ""
+    }
+
+    private func performClone() async {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let parent = panel.url else { return }
+        let fullURL = parent.appendingPathComponent(directoryName)
+        isCloning = true
+        await workspace.git.clone(url: url, into: directoryName, parent: parent)
+        isCloning = false
+        if workspace.git.lastError == nil {
+            workspace.folderURL = fullURL
+            workspace.fileTree.load(root: fullURL)
+            workspace.git.setFolder(fullURL)
+            workspace.recents.add(url: fullURL, kind: .folder)
+            dismiss()
+        } else {
+            error = workspace.git.lastError
+        }
     }
 }
