@@ -5,6 +5,7 @@ struct SettingsView: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @AppStorage("syncScrollEnabled") private var syncScrollEnabled = true
     @AppStorage("compileDebounceMs") private var compileDebounceMs = 250.0
+    @AppStorage("autoSaveEnabled") private var autoSaveEnabled = true
 
     var body: some View {
         Form {
@@ -50,6 +51,14 @@ struct SettingsView: View {
                     .padding(.horizontal, 8)
                     .background(themeManager.palette.backgroundColor.opacity(0.5),
                                 in: RoundedRectangle(cornerRadius: 4))
+            }
+
+            // MARK: - 通用
+            Section("通用") {
+                Toggle("自动保存（停顿 1.5s 后写入磁盘）", isOn: $autoSaveEnabled)
+                Text("未命名的占位文档不会自动保存。已合并到文件系统的更改会被覆盖，建议在受版本控制的文件上谨慎启用。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             // MARK: - 预览
