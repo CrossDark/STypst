@@ -14,6 +14,7 @@ private struct StatusBarContent: View {
     @ObservedObject var workspace: WorkspaceState
     @ObservedObject var doc: DocumentState
     @ObservedObject var git: GitService
+    @Environment(\.appTheme) private var theme
 
     init(workspace: WorkspaceState, doc: DocumentState) {
         self.workspace = workspace
@@ -28,10 +29,10 @@ private struct StatusBarContent: View {
             }
             if doc.errorCount > 0 {
                 Label("\(doc.errorCount)", systemImage: "xmark.circle.fill")
-                    .foregroundStyle(Color(nsColor: AppTheme.errorNS))
+                    .foregroundStyle(theme.errorColor)
             } else if !doc.diagnostics.isEmpty {
                 Label("\(doc.diagnostics.count)", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(Color(nsColor: AppTheme.warningNS))
+                    .foregroundStyle(theme.warningColor)
             }
             if doc.isDirty {
                 Circle()

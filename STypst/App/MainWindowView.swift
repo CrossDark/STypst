@@ -5,6 +5,7 @@ import SwiftUI
 /// 各自的滚动位置、撤销栈、语法高亮状态互不影响。
 struct MainWindowView: View {
     @EnvironmentObject var workspace: WorkspaceState
+    @Environment(\.appTheme) private var theme
     /// 同步滚动开关（设置页可调）；变化时同步到所有文档的协调器。
     @AppStorage("syncScrollEnabled") private var syncScrollEnabled = true
 
@@ -46,7 +47,7 @@ struct MainWindowView: View {
         .onChange(of: syncScrollEnabled) { _, newValue in
             workspace.syncScrollEnabled = newValue
         }
-        .background(WindowBackgroundAccessor()) // 加州海岸窗口底色（浅白/深 #1E1E1E）
+        .background(WindowBackgroundAccessor(palette: theme)) // 当前主题窗口底色（浅/深色变体）
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 if !workspace.isSingleFileMode {

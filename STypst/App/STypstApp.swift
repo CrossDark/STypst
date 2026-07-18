@@ -4,14 +4,17 @@ import SwiftUI
 @main
 struct STypstApp: App {
     @StateObject private var workspace = WorkspaceState()
+    @StateObject private var themeManager = ThemeManager()
 
     var body: some Scene {
         WindowGroup {
             MainWindowView()
                 .environmentObject(workspace)
+                .environmentObject(themeManager)
+                .environment(\.appTheme, themeManager.palette)
                 .frame(minWidth: 800, minHeight: 520)
-                // 加州海岸：系统蓝强调色
-                .tint(AppTheme.accent)
+                // 强调色跟随当前主题
+                .tint(Color(nsColor: themeManager.palette.accent))
         }
         .windowStyle(.hiddenTitleBar)
         .windowToolbarStyle(.unified)
@@ -36,6 +39,7 @@ struct STypstApp: App {
         // 设置场景：自动获得 ⌘, 快捷键与"设置…"菜单项。
         Settings {
             SettingsView()
+                .environmentObject(themeManager)
         }
     }
 }

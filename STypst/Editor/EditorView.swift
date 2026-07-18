@@ -9,8 +9,10 @@ struct EditorView: View {
     @ObservedObject var doc: DocumentState
     @State private var editorState = SourceEditorState()
     @State private var bridge: EditorBridge
-    /// 编辑器字号（设置页可调，⌘, 打开设置）。
-    @AppStorage("editorFontSize") private var editorFontSize = 12.0
+    /// 当前主题调色板（注入自 STypstApp，主题切换会触发重渲染）。
+    @Environment(\.appTheme) private var theme
+    /// 字体 + 字号 + 主题 ID 的运行时持有者。
+    @EnvironmentObject private var themeManager: ThemeManager
 
     init(doc: DocumentState) {
         self.doc = doc
@@ -32,8 +34,8 @@ struct EditorView: View {
             language: codeLanguage,
             configuration: SourceEditorConfiguration(
                 appearance: .init(
-                    theme: Self.editorTheme,
-                    font: .monospacedSystemFont(ofSize: editorFontSize, weight: .regular),
+                    theme: Self.editorTheme(from: theme),
+                    font: themeManager.editorFont(),
                     wrapLines: true
                 )
             ),
@@ -47,33 +49,33 @@ struct EditorView: View {
         }
     }
 
-    /// 「加州海岸」编辑器主题：浅色白底 / 深色 #1E1E1E，语法色取 Apple system 色板。
+    /// 把 ThemePalette 转为 CodeEditSourceEditor 需要的 EditorTheme。
     ///
     /// All colors are resolved into the sRGB color space on access: CodeEditSourceEditor's
     /// `MinimapView.setTheme` calls `-[NSColor brightnessComponent]`, which throws on
     /// catalog/semantic colors (e.g. `.textBackgroundColor`) and crashes otherwise.
     /// Computed property so the current appearance is picked up on every evaluation.
-    private static var editorTheme: EditorTheme {
+    private static func editorTheme(from palette: ThemePalette) -> EditorTheme {
         func rgb(_ color: NSColor) -> NSColor {
             color.usingColorSpace(.sRGB) ?? color
         }
         return EditorTheme(
-            text: .init(color: rgb(AppTheme.textNS)),
-            insertionPoint: rgb(AppTheme.accentNS), // 主题特色：强调色光标
-            invisibles: .init(color: rgb(AppTheme.invisiblesNS)),
-            background: rgb(AppTheme.backgroundNS),
-            lineHighlight: rgb(AppTheme.lineHighlightNS),
-            selection: rgb(AppTheme.selectionNS),
-            keywords: .init(color: rgb(AppTheme.keywordNS)),
-            commands: .init(color: rgb(AppTheme.commandNS)),
-            types: .init(color: rgb(AppTheme.typeNS)),
-            attributes: .init(color: rgb(AppTheme.attributeNS)),
-            variables: .init(color: rgb(AppTheme.textNS)),
-            values: .init(color: rgb(AppTheme.valueNS)),
-            numbers: .init(color: rgb(AppTheme.numberNS)),
-            strings: .init(color: rgb(AppTheme.stringNS)),
-            characters: .init(color: rgb(AppTheme.stringNS)),
-            comments: .init(color: rgb(AppTheme.mutedTextNS), italic: true)
+            text: .init(color: rgb(palette.text)),
+            insertionPoint: rgb(palette.accent), // 主题特色：强调色光标
+            invisibles: .init(color: rgb(palette.invisibles)),
+            background: rgb(palette.background),
+            lineHighlight: rgb(palette.lineHighlight),
+            selection: rgb(palette.selection),
+            keywords: .init(color: rgb(palette.keyword)),
+            commands: .init(color: rgb(palette.command)),
+            types: .init(color: rgb(palette.type)),
+            attributes: .init(color: rgb(palette.attribute)),
+            variables: .init(color: rgb(palette.text)),
+            values: .init(color: rgb(palette.value)),
+            numbers: .init(color: rgb(palette.number)),
+            strings: .init(color: rgb(palette.string)),
+            characters: .init(color: rgb(palette.string)),
+            comments: .init(color: rgb(palette.comment), italic: true)
         )
     }
 }

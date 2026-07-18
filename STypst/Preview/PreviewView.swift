@@ -5,6 +5,7 @@ import SwiftUI
 struct PreviewView: View {
     @ObservedObject var workspace: WorkspaceState
     @ObservedObject var doc: DocumentState
+    @Environment(\.appTheme) private var theme
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,7 +34,7 @@ struct PreviewView: View {
                 ForEach(doc.diagnostics) { diagnostic in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Image(systemName: diagnostic.severity == "error" ? "xmark.circle.fill" : "exclamationmark.triangle.fill")
-                            .foregroundStyle(diagnostic.severity == "error" ? Color(nsColor: AppTheme.errorNS) : Color(nsColor: AppTheme.warningNS))
+                            .foregroundStyle(diagnostic.severity == "error" ? theme.errorColor : theme.warningColor)
                         if diagnostic.line > 0 {
                             Text("\(diagnostic.line):\(diagnostic.column)")
                                 .font(.system(size: 11, design: .monospaced))

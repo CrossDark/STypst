@@ -2,22 +2,57 @@ import SwiftUI
 
 /// 应用设置窗口（菜单栏 STypst → 设置…，快捷键 ⌘,）。
 struct SettingsView: View {
-    @AppStorage("editorFontSize") private var editorFontSize = 12.0
+    @EnvironmentObject private var themeManager: ThemeManager
     @AppStorage("syncScrollEnabled") private var syncScrollEnabled = true
     @AppStorage("compileDebounceMs") private var compileDebounceMs = 250.0
 
     var body: some View {
         Form {
-            Section("编辑器") {
+            // MARK: - 主题
+            Section("主题") {
+                Picker("配色", selection: $themeManager.themeID) {
+                    ForEach(AppThemeID.allCases) { id in
+                        ThemeRow(id: id, isSelected: id == themeManager.themeID)
+                            .tag(id)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+
+            // MARK: - 字体
+            Section("编辑器字体") {
+                Picker("字体族", selection: $themeManager.fontFamilyID) {
+                    ForEach(EditorFontFamily.allFamilies) { family in
+                        // 用 .font(.custom(...)) 实际显示字体样本，
+                        // 找不到时 SwiftUI 会静默回退到系统默认。
+                        Text(family.displayName)
+                            .font(.custom(family.postScriptName, size: 13))
+                            .tag(family.id)
+                    }
+                }
+
                 HStack {
-                    Text("字体大小")
-                    Slider(value: $editorFontSize, in: 9...24, step: 1)
-                    Text("\(Int(editorFontSize)) pt")
+                    Text("字号")
+                    Slider(value: $themeManager.fontSize, in: 9...24, step: 1)
+                    Text("\(Int(themeManager.fontSize)) pt")
                         .monospacedDigit()
                         .frame(width: 46, alignment: .trailing)
                         .foregroundStyle(.secondary)
                 }
+
+                // 实时预览一行
+                Text("The quick brown fox jumps over the lazy dog. 0123456789")
+                    .font(.custom(themeManager.fontFamily.postScriptName,
+                                  size: themeManager.fontSize))
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 8)
+                    .background(themeManager.palette.backgroundColor.opacity(0.5),
+                                in: RoundedRectangle(cornerRadius: 4))
             }
+
+            // MARK: - 预览
             Section("预览") {
                 Toggle("编辑器与预览同步滚动", isOn: $syncScrollEnabled)
                 HStack {
@@ -31,7 +66,44 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440)
+        .frame(width: 460, height: 540)
         .padding()
+    }
+}
+
+/// 主题选择行：左侧色板（背景+强调色），右侧标题与副标题。
+private struct ThemeRow: View {
+    let id: AppThemeID
+    let isSelected: Bool
+
+    private var palette: ThemePalette {
+        ThemePresets.palette(for: id)
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            // 双色块：浅色背景 + 强调色
+            ZStack(alignment: .bottomTrailing) {
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(Color(nsColor: palette.background))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 5)
+                            .stroke(Color.primary.opacity(0.1), lineWidth: 0.5)
+                    )
+                    .frame(width: 40, height: 28)
+                Circle()
+                    .fill(Color(nsColor: palette.accent))
+                    .frame(width: 10, height: 10)
+                    .padding(3)
+            }
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(id.displayName)
+                Text(id.subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
     }
 }

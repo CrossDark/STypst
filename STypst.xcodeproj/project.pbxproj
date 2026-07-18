@@ -21,10 +21,12 @@
 		3CFC07DE674C3034416C14B3 /* StatusBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8191477F7956E82302B39B35 /* StatusBarView.swift */; };
 		45AE3C104802036F23A66857 /* WorkspaceState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD4BF64D40B27670D97731EE /* WorkspaceState.swift */; };
 		4C13D264CADB95F117AA9A61 /* DocumentState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B529015B2B0738418D1F301D /* DocumentState.swift */; };
+		55DE427B29B669D846B9708B /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9341FA2BD8F6E91BCFDCD271 /* Theme.swift */; };
 		570D7CCDA2E04D7E8FED2B73 /* CodeEditLanguages in Frameworks */ = {isa = PBXBuildFile; productRef = B682B12C94AC3E7C4125B687 /* CodeEditLanguages */; };
 		5DC809E5002DB3A65D81EA8A /* GitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10F3DC74C020B6B106555CB /* GitService.swift */; };
 		5E418BAFFAF647B8C3480A6F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2EA7837E231879CA92294D86 /* Assets.xcassets */; };
 		64270B97E7D0101BDB63DF1B /* PreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4127CE04E9CECEE7B1D0A1BD /* PreviewView.swift */; };
+		71C46954A3762EBA80398DA4 /* ThemeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34ED5FF36BC06B8901A6EB0F /* ThemeManager.swift */; };
 		7E4EE96D2DF758BC699E99CE /* TabBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1515672A3445CBA102B3873 /* TabBarView.swift */; };
 		8E4A04F0F77EB2B916616893 /* SyncScrollCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC1E331324E5725F73555154 /* SyncScrollCoordinator.swift */; };
 		92A4F34D479DC49637C6FD02 /* webview in Resources */ = {isa = PBXBuildFile; fileRef = E1E061896D427C85ED509E00 /* webview */; };
@@ -43,6 +45,7 @@
 		0CDBCD197E8DDC6F14B7D567 /* STypstApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = STypstApp.swift; sourceTree = "<group>"; };
 		298900421D4C61619F2B175D /* NavigatorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigatorView.swift; sourceTree = "<group>"; };
 		2EA7837E231879CA92294D86 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		34ED5FF36BC06B8901A6EB0F /* ThemeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeManager.swift; sourceTree = "<group>"; };
 		4127CE04E9CECEE7B1D0A1BD /* PreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewView.swift; sourceTree = "<group>"; };
 		4976A5DBD1AA7A32D0A492B1 /* MarkdownPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownPreviewView.swift; sourceTree = "<group>"; };
 		4E101F5E9A4ACD4C5298FD07 /* GitPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitPanelView.swift; sourceTree = "<group>"; };
@@ -54,6 +57,7 @@
 		7B1C94D72A52F78D9270A157 /* MarkdownRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownRenderer.swift; sourceTree = "<group>"; };
 		8191477F7956E82302B39B35 /* StatusBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarView.swift; sourceTree = "<group>"; };
 		877E2C019EA13306297CC3DA /* EditorBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorBridge.swift; sourceTree = "<group>"; };
+		9341FA2BD8F6E91BCFDCD271 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		AD4BF64D40B27670D97731EE /* WorkspaceState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceState.swift; sourceTree = "<group>"; };
 		B091EBBD1E370533DE24687C /* FileTreeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTreeModel.swift; sourceTree = "<group>"; };
 		B2EAC7B9106BECD53489B3C3 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -179,6 +183,8 @@
 				B2EAC7B9106BECD53489B3C3 /* SettingsView.swift */,
 				0CDBCD197E8DDC6F14B7D567 /* STypstApp.swift */,
 				D1515672A3445CBA102B3873 /* TabBarView.swift */,
+				9341FA2BD8F6E91BCFDCD271 /* Theme.swift */,
+				34ED5FF36BC06B8901A6EB0F /* ThemeManager.swift */,
 				AD4BF64D40B27670D97731EE /* WorkspaceState.swift */,
 			);
 			path = App;
@@ -291,6 +297,8 @@
 				3CFC07DE674C3034416C14B3 /* StatusBarView.swift in Sources */,
 				8E4A04F0F77EB2B916616893 /* SyncScrollCoordinator.swift in Sources */,
 				7E4EE96D2DF758BC699E99CE /* TabBarView.swift in Sources */,
+				55DE427B29B669D846B9708B /* Theme.swift in Sources */,
+				71C46954A3762EBA80398DA4 /* ThemeManager.swift in Sources */,
 				27C76069D93A73D1BF42AC62 /* TypstCore.swift in Sources */,
 				BF28AF7536B7C61F9C5B5209 /* TypstPreviewView.swift in Sources */,
 				45AE3C104802036F23A66857 /* WorkspaceState.swift in Sources */,
