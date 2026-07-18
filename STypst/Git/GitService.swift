@@ -15,26 +15,53 @@ struct GitCommit: Identifiable, Equatable {
     let message: String
 }
 
-/// Minimal shell-based git facade (status / log / add+commit) for the git panel.
+/// One entry from `git remote -v`（用 name 做 id）。
+struct GitRemote: Identifiable, Equatable {
+    var id: String { name }
+    let name: String
+    let url: String
+}
+
+/// Shell-based git facade，覆盖 git 面板所需的所有操作：
+/// - 状态/日志/提交（已有）
+/// - 远程管理（list/add/remove）
+/// - 同步（push/pull/fetch）
+/// 分支管理（checkout/create/delete）留到下一轮。
 @MainActor
 final class GitService: ObservableObject {
     @Published var branch = ""
+    /// 当前分支的上游，形如 "origin/main"；分支还没推上去时为空。
+    @Published var upstream: String = ""
     @Published var changes: [GitChange] = []
     @Published var commits: [GitCommit] = []
+    @Published var remotes: [GitRemote] = []
     @Published var isRepository = false
     @Published var lastError: String?
+    /// 当前正在跑的同步操作（push/pull/fetch），用于 UI 按钮的 loading 态。
+    @Published var syncing: SyncOperation?
+
+    enum SyncOperation: String, Equatable {
+        case push, pull, fetch
+    }
 
     private var repoPath: String?
+
+    // MARK: - Folder
 
     func setFolder(_ url: URL?) {
         repoPath = url?.path
         branch = ""
+        upstream = ""
         changes = []
         commits = []
+        remotes = []
         isRepository = false
+        syncing = nil
         guard repoPath != nil else { return }
         Task { await refresh() }
     }
+
+    // MARK: - Refresh
 
     func refresh() async {
         guard let repoPath else { return }
@@ -46,14 +73,56 @@ final class GitService: ObservableObject {
         isRepository = true
         parseStatus(statusOut)
 
+        // 上游分支（可能为空，例如新分支还没 push）
+        let (upCode, upOut) = await runGit(
+            ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"],
+            in: repoPath
+        )
+        upstream = (upCode == 0) ? upOut.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+
+        // 最近提交
         let (logCode, logOut) = await runGit(["log", "--oneline", "-20"], in: repoPath)
         if logCode == 0 {
             commits = logOut.split(separator: "\n").compactMap { line in
                 guard let space = line.firstIndex(of: " ") else { return nil }
-                return GitCommit(hash: String(line[..<space]), message: String(line[line.index(after: space)...]))
+                return GitCommit(
+                    hash: String(line[..<space]),
+                    message: String(line[line.index(after: space)...])
+                )
             }
         }
+
+        // 远程列表
+        await refreshRemotes()
     }
+
+    private func refreshRemotes() async {
+        guard let repoPath else { return }
+        let (code, out) = await runGit(["remote", "-v"], in: repoPath)
+        guard code == 0 else { remotes = []; return }
+        // 每行形如 "origin\tgit@github.com:foo/bar.git (fetch)"，同一 remote 出现两次
+        // (fetch/push)，去重保留 url（两条 url 大概率一样，遇到不一样就保留 fetch 的）
+        var seen: [String: String] = [:]
+        for line in out.split(separator: "\n", omittingEmptySubsequences: true) {
+            let parts = line.split(separator: "\t", maxSplits: 1)
+            guard parts.count == 2 else { continue }
+            let name = String(parts[0])
+            let rest = String(parts[1])
+            // rest: "<url> (fetch)" / "<url> (push)"
+            let url: String = {
+                if let lparen = rest.lastIndex(of: "(") {
+                    return String(rest[..<lparen]).trimmingCharacters(in: .whitespaces)
+                }
+                return rest
+            }()
+            if seen[name] == nil { seen[name] = url }
+        }
+        remotes = seen
+            .map { GitRemote(name: $0.key, url: $0.value) }
+            .sorted { $0.name < $1.name }
+    }
+
+    // MARK: - 提交
 
     /// Stages everything and commits with the given message.
     func commitAll(message: String) async {
@@ -72,16 +141,102 @@ final class GitService: ObservableObject {
         await refresh()
     }
 
-    // MARK: - Parsing
+    // MARK: - 远程管理
+
+    func addRemote(name: String, url: String) async {
+        guard let repoPath else { return }
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty, !trimmedURL.isEmpty else {
+            lastError = "远程名和 URL 都不能为空"
+            return
+        }
+        lastError = nil
+        // set-url 也行，但 add 第一次会冲突——已经存在就报 set-url
+        let (code, out) = await runGit(["remote", "add", trimmedName, trimmedURL], in: repoPath)
+        if code != 0 {
+            if out.contains("already exists") {
+                lastError = "远程名 \"\(trimmedName)\" 已存在"
+            } else {
+                lastError = out
+            }
+            return
+        }
+        await refreshRemotes()
+    }
+
+    func removeRemote(name: String) async {
+        guard let repoPath else { return }
+        lastError = nil
+        let (code, out) = await runGit(["remote", "remove", name], in: repoPath)
+        guard code == 0 else {
+            lastError = out
+            return
+        }
+        await refreshRemotes()
+    }
+
+    // MARK: - 同步（push/pull/fetch）
+
+    /// Push 当前分支到上游（如果有），否则推 origin/<current-branch>。
+    func push() async {
+        guard let repoPath else { return }
+        syncing = .push
+        defer { syncing = nil }
+        lastError = nil
+        let args: [String]
+        if upstream.isEmpty {
+            // 没上游：git push -u origin <branch>
+            args = ["push", "-u", "origin", branch]
+        } else {
+            args = ["push"]
+        }
+        let (code, out) = await runGit(args, in: repoPath)
+        if code != 0 { lastError = out }
+        await refresh()
+    }
+
+    /// Pull 当前分支（如果有 upstream 才会成功）。
+    func pull() async {
+        guard let repoPath else { return }
+        if upstream.isEmpty {
+            lastError = "当前分支没有上游，无法 pull"
+            return
+        }
+        syncing = .pull
+        defer { syncing = nil }
+        lastError = nil
+        let (code, out) = await runGit(["pull"], in: repoPath)
+        if code != 0 { lastError = out }
+        await refresh()
+    }
+
+    /// Fetch 所有远程（不自动 merge）。
+    func fetch() async {
+        guard let repoPath else { return }
+        syncing = .fetch
+        defer { syncing = nil }
+        lastError = nil
+        let (code, out) = await runGit(["fetch", "--all", "--prune"], in: repoPath)
+        if code != 0 { lastError = out }
+        await refresh()
+    }
+
+    // MARK: - 解析
 
     private func parseStatus(_ output: String) {
         var parsed: [GitChange] = []
         for (index, line) in output.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             if index == 0, line.hasPrefix("##") {
-                // "## main...origin/main" → branch name between "## " and "..." / end
-                var name = String(line.dropFirst(3))
-                if let dots = name.range(of: "...") { name = String(name[..<dots.lowerBound]) }
-                branch = name
+                // "## main...origin/main [ahead 2]" → branch name + upstream
+                let body = String(line.dropFirst(3))
+                // 去掉 [...] 状态后缀
+                let head = body.split(separator: "[").first.map(String.init) ?? body
+                if let dots = head.range(of: "...") {
+                    branch = String(head[..<dots.lowerBound])
+                } else {
+                    branch = head.trimmingCharacters(in: .whitespaces)
+                }
                 continue
             }
             guard line.count >= 3 else { continue }
@@ -93,7 +248,7 @@ final class GitService: ObservableObject {
         changes = parsed
     }
 
-    // MARK: - Process runner
+    // MARK: - 进程
 
     private nonisolated func runGit(_ arguments: [String], in directory: String) async -> (Int32, String) {
         await withCheckedContinuation { continuation in

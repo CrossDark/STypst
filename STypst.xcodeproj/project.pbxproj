@@ -206,6 +206,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 29A09F7DBC81E53331DBA5F3 /* Build configuration list for PBXNativeTarget "STypst" */;
 			buildPhases = (
+				CC63FDFEB369D78F35F500C3 /* Sync tree-sitter overrides */,
 				66EE03ABBDF4753FE3CDCA6D /* Sources */,
 				70A2BFF20AE0C71EAF017640 /* Resources */,
 				EA4374048CBA9BB60F3E768B /* Frameworks */,
@@ -273,6 +274,28 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		CC63FDFEB369D78F35F500C3 /* Sync tree-sitter overrides */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Sync tree-sitter overrides";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ -x \"${SRCROOT}/Scripts/sync-tree-sitter-queries.sh\" ]; then\n  \"${SRCROOT}/Scripts/sync-tree-sitter-queries.sh\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		66EE03ABBDF4753FE3CDCA6D /* Sources */ = {
