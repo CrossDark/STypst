@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// CodeEdit-style three-column main window: navigator | editor+preview | git, plus status bar.
+/// CodeEdit-style main window: navigator | (tab bar + editor+preview) | git, plus status bar.
+/// 每个打开的文档（标签页）持有独立的编辑器与预览实例（ZStack 保活切换），
+/// 各自的滚动位置、撤销栈、语法高亮状态互不影响。
 struct MainWindowView: View {
     @EnvironmentObject var workspace: WorkspaceState
-    /// 同步滚动开关（设置页可调）；变化时同步到协调器。
+    /// 同步滚动开关（设置页可调）；变化时同步到所有文档的协调器。
     @AppStorage("syncScrollEnabled") private var syncScrollEnabled = true
 
     var body: some View {
@@ -14,12 +16,20 @@ struct MainWindowView: View {
                         .frame(minWidth: 180, idealWidth: 220, maxWidth: 280)
                     Divider()
                 }
-                HSplitView {
-                    EditorView(workspace: workspace)
+                VStack(spacing: 0) {
+                    TabBarView(workspace: workspace)
+                    Divider()
+                    HSplitView {
+                        documentStack { doc in
+                            EditorView(doc: doc)
+                        }
                         .frame(minWidth: 320)
-                    if workspace.showPreview {
-                        PreviewView(workspace: workspace)
+                        if workspace.showPreview {
+                            documentStack { doc in
+                                PreviewView(workspace: workspace, doc: doc)
+                            }
                             .frame(minWidth: 260)
+                        }
                     }
                 }
                 if !workspace.isSingleFileMode && workspace.showGitPanel {
@@ -32,9 +42,9 @@ struct MainWindowView: View {
             StatusBarView(workspace: workspace)
                 .frame(height: 22)
         }
-        .onAppear { workspace.syncScroll.isEnabled = syncScrollEnabled }
+        .onAppear { workspace.syncScrollEnabled = syncScrollEnabled }
         .onChange(of: syncScrollEnabled) { _, newValue in
-            workspace.syncScroll.isEnabled = newValue
+            workspace.syncScrollEnabled = newValue
         }
         .background(WindowBackgroundAccessor()) // 加州海岸窗口底色（浅白/深 #1E1E1E）
         .toolbar {
@@ -63,6 +73,21 @@ struct MainWindowView: View {
                     }
                     .help("显示/隐藏 Git 面板")
                 }
+            }
+        }
+    }
+
+    /// 每个文档一个内容实例，仅显示选中的（其余保活但不可见、不可交互）。
+    @ViewBuilder
+    private func documentStack<Content: View>(
+        @ViewBuilder content: @escaping (DocumentState) -> Content
+    ) -> some View {
+        ZStack {
+            ForEach(workspace.documents) { doc in
+                let isSelected = doc.id == workspace.selectedDocumentID
+                content(doc)
+                    .opacity(isSelected ? 1 : 0)
+                    .allowsHitTesting(isSelected)
             }
         }
     }

@@ -10,9 +10,10 @@ import WebKit
 /// 按顺序与 h1–h6 元素配对形成锚点表；锚点间线性插值，无标题时回退比例映射。
 struct TypstPreviewView: NSViewRepresentable {
     @ObservedObject var workspace: WorkspaceState
+    @ObservedObject var doc: DocumentState
 
     func makeCoordinator() -> TypstPreviewBridge {
-        TypstPreviewBridge(workspace: workspace)
+        TypstPreviewBridge(workspace: workspace, doc: doc)
     }
 
     func makeNSView(context: Context) -> WKWebView {
@@ -23,12 +24,12 @@ struct TypstPreviewView: NSViewRepresentable {
         webView.setValue(false, forKey: "drawsBackground") // let the window background show through
         context.coordinator.webView = webView
         context.coordinator.attachToSyncScroll()
-        context.coordinator.renderIfNeeded(text: workspace.previewText)
+        context.coordinator.renderIfNeeded(text: doc.previewText)
         return webView
     }
 
     func updateNSView(_ webView: WKWebView, context: Context) {
-        context.coordinator.renderIfNeeded(text: workspace.previewText)
+        context.coordinator.renderIfNeeded(text: doc.previewText)
     }
 }
 
@@ -36,6 +37,7 @@ struct TypstPreviewView: NSViewRepresentable {
 /// pushes the resulting HTML into the web view, receives scroll messages back.
 final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sendable {
     private weak var workspace: WorkspaceState?
+    private weak var doc: DocumentState?
     weak var webView: WKWebView?
 
     /// Monotonic token: results from superseded compiles are dropped.
@@ -47,15 +49,16 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
     /// 是否存在标题锚点（决定行级同步是否可用，否则协调器回退比例映射）。
     private var hasHeadingAnchors: Bool { !headingLines.isEmpty }
 
-    init(workspace: WorkspaceState) {
+    init(workspace: WorkspaceState, doc: DocumentState) {
         self.workspace = workspace
+        self.doc = doc
         super.init()
     }
 
     func attachToSyncScroll() {
         Task { @MainActor [weak self] in
             guard let self else { return }
-            self.workspace?.syncScroll.typstPreview = self
+            self.doc?.syncScroll.typstPreview = self
         }
     }
 
@@ -71,9 +74,9 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
         let gen = generation
         // 编译根目录：文件夹模式用工作区根，单文件模式用文件所在目录。
         // 传入后 #import / 图片等相对路径资源从磁盘读取（沙箱限制在根目录内）。
-        let root = workspace?.folderURL?.path ?? workspace?.fileURL?.deletingLastPathComponent().path
+        let root = workspace?.folderURL?.path ?? doc?.fileURL?.deletingLastPathComponent().path
         // 被编辑文件的真实路径：相对 import（含 ../）按文件真实所在目录解析。
-        let main = workspace?.fileURL?.path
+        let main = doc?.fileURL?.path
         // @preview 包缓存目录（首次引用时由 PackageService 下载补齐）。
         let packagesDir = PackageService.cacheRoot.path
 
@@ -116,8 +119,8 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
 
     @MainActor
     private func apply(result: TypstCore.CompileResult) {
-        guard let workspace, let webView else { return }
-        workspace.diagnostics = result.diagnostics
+        guard let doc, let webView else { return }
+        doc.diagnostics = result.diagnostics
         let page: String
         if let html = result.html {
             page = Self.inject(into: html, headingLines: headingLines)
@@ -152,7 +155,7 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
               let ratio = body["ratio"] as? Double else { return }
         let line = (body["line"] as? NSNumber)?.intValue
         Task { @MainActor [weak self] in
-            self?.workspace?.syncScroll.previewDidScroll(line: line, ratio: ratio)
+            self?.doc?.syncScroll.previewDidScroll(line: line, ratio: ratio)
         }
     }
 

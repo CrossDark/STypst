@@ -1,12 +1,23 @@
 import SwiftUI
 
 /// Bottom status bar (~22 pt), CodeEdit style: branch/diagnostics left, cursor/language/path right.
+/// 显示当前选中标签页（文档）的状态。
 struct StatusBarView: View {
     @ObservedObject var workspace: WorkspaceState
+
+    var body: some View {
+        StatusBarContent(workspace: workspace, doc: workspace.currentDocument)
+    }
+}
+
+private struct StatusBarContent: View {
+    @ObservedObject var workspace: WorkspaceState
+    @ObservedObject var doc: DocumentState
     @ObservedObject var git: GitService
 
-    init(workspace: WorkspaceState) {
+    init(workspace: WorkspaceState, doc: DocumentState) {
         self.workspace = workspace
+        self.doc = doc
         self.git = workspace.git
     }
 
@@ -15,24 +26,24 @@ struct StatusBarView: View {
             if git.isRepository {
                 Label(git.branch, systemImage: "arrow.triangle.branch")
             }
-            if workspace.errorCount > 0 {
-                Label("\(workspace.errorCount)", systemImage: "xmark.circle.fill")
+            if doc.errorCount > 0 {
+                Label("\(doc.errorCount)", systemImage: "xmark.circle.fill")
                     .foregroundStyle(Color(nsColor: AppTheme.errorNS))
-            } else if !workspace.diagnostics.isEmpty {
-                Label("\(workspace.diagnostics.count)", systemImage: "exclamationmark.triangle.fill")
+            } else if !doc.diagnostics.isEmpty {
+                Label("\(doc.diagnostics.count)", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(Color(nsColor: AppTheme.warningNS))
             }
-            if workspace.isDirty {
+            if doc.isDirty {
                 Circle()
                     .fill(.secondary)
                     .frame(width: 6, height: 6)
                     .help("有未存储的更改")
             }
             Spacer()
-            Text("行 \(workspace.cursorLine)，列 \(workspace.cursorColumn)")
+            Text("行 \(doc.cursorLine)，列 \(doc.cursorColumn)")
             Divider().frame(height: 12)
-            Text(workspace.language.displayName)
-            if let path = workspace.fileURL?.path {
+            Text(doc.language.displayName)
+            if let path = doc.fileURL?.path {
                 Divider().frame(height: 12)
                 Text(path)
                     .lineLimit(1)

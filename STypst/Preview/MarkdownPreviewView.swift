@@ -3,10 +3,10 @@ import SwiftUI
 
 /// 原生 Markdown 预览：swift-markdown AST → NSAttributedString → 只读 NSTextView。
 struct MarkdownPreviewView: NSViewRepresentable {
-    @ObservedObject var workspace: WorkspaceState
+    @ObservedObject var doc: DocumentState
 
     func makeCoordinator() -> MarkdownPreviewBridge {
-        MarkdownPreviewBridge(workspace: workspace)
+        MarkdownPreviewBridge(doc: doc)
     }
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -38,18 +38,18 @@ struct MarkdownPreviewView: NSViewRepresentable {
         context.coordinator.scrollView = scrollView
         context.coordinator.installScrollObserver()
         context.coordinator.attachToSyncScroll()
-        context.coordinator.render(text: workspace.previewText)
+        context.coordinator.render(text: doc.previewText)
         return scrollView
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        context.coordinator.render(text: workspace.previewText)
+        context.coordinator.render(text: doc.previewText)
     }
 }
 
 /// 渲染 Markdown 到 NSTextView，并维护行级锚点用于行级同步滚动（比例映射兜底）。
 final class MarkdownPreviewBridge: NSObject, @unchecked Sendable {
-    private weak var workspace: WorkspaceState?
+    private weak var doc: DocumentState?
     weak var textView: NSTextView?
     weak var scrollView: NSScrollView?
     private var scrollObserver: NSObjectProtocol?
@@ -58,15 +58,15 @@ final class MarkdownPreviewBridge: NSObject, @unchecked Sendable {
     /// 当前渲染产物的行锚点表（源码行号 → 富文本字符偏移）。
     private var lineAnchors: [(line: Int, offset: Int)] = []
 
-    init(workspace: WorkspaceState) {
-        self.workspace = workspace
+    init(doc: DocumentState) {
+        self.doc = doc
         super.init()
     }
 
     func attachToSyncScroll() {
         Task { @MainActor [weak self] in
             guard let self else { return }
-            self.workspace?.syncScroll.markdownPreview = self
+            self.doc?.syncScroll.markdownPreview = self
         }
     }
 
@@ -80,7 +80,7 @@ final class MarkdownPreviewBridge: NSObject, @unchecked Sendable {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.workspace?.syncScroll.previewDidScroll(line: self.topLine, ratio: self.scrollRatio)
+                self.doc?.syncScroll.previewDidScroll(line: self.topLine, ratio: self.scrollRatio)
             }
         }
     }

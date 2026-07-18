@@ -27,6 +27,9 @@ struct STypstApp: App {
                 Divider()
                 Button("存储") { workspace.saveFile() }
                     .keyboardShortcut("s", modifiers: .command)
+                Divider()
+                Button("关闭标签页") { workspace.close(workspace.currentDocument) }
+                    .keyboardShortcut("w", modifiers: .command)
             }
         }
 

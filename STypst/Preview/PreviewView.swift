@@ -1,16 +1,18 @@
 import SwiftUI
 
-/// Right-hand preview pane: Typst (WKWebView + typst.ts) or Markdown (native NSTextView).
+/// Right-hand preview pane: Typst (WKWebView + Rust typst) or Markdown (native NSTextView).
+/// 绑定单个文档；每个标签页持有自己的预览实例。
 struct PreviewView: View {
     @ObservedObject var workspace: WorkspaceState
+    @ObservedObject var doc: DocumentState
 
     var body: some View {
         VStack(spacing: 0) {
-            switch workspace.language {
+            switch doc.language {
             case .markdown:
-                MarkdownPreviewView(workspace: workspace)
+                MarkdownPreviewView(doc: doc)
             case .typst:
-                TypstPreviewView(workspace: workspace)
+                TypstPreviewView(workspace: workspace, doc: doc)
             case .plain:
                 ContentUnavailableView(
                     "无预览",
@@ -18,7 +20,7 @@ struct PreviewView: View {
                     description: Text("打开 .typ 或 .md 文件即可查看实时预览。")
                 )
             }
-            if workspace.language == .typst && !workspace.diagnostics.isEmpty {
+            if doc.language == .typst && !doc.diagnostics.isEmpty {
                 Divider()
                 diagnosticsList
             }
@@ -28,10 +30,10 @@ struct PreviewView: View {
     private var diagnosticsList: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 4) {
-                ForEach(workspace.diagnostics) { diagnostic in
+                ForEach(doc.diagnostics) { diagnostic in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Image(systemName: diagnostic.severity == "error" ? "xmark.circle.fill" : "exclamationmark.triangle.fill")
-                            .foregroundStyle(diagnostic.severity == "error" ? .red : .yellow)
+                            .foregroundStyle(diagnostic.severity == "error" ? Color(nsColor: AppTheme.errorNS) : Color(nsColor: AppTheme.warningNS))
                         if diagnostic.line > 0 {
                             Text("\(diagnostic.line):\(diagnostic.column)")
                                 .font(.system(size: 11, design: .monospaced))
@@ -47,6 +49,6 @@ struct PreviewView: View {
             .padding(.vertical, 6)
         }
         .frame(height: 96)
-        .background(.bar)
+        .background(GlassBackground())
     }
 }

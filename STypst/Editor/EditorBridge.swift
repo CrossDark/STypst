@@ -2,10 +2,10 @@ import AppKit
 import CodeEditSourceEditor
 import CodeEditTextView
 
-/// Bridges the AppKit `TextViewController` into workspace state: text changes,
+/// Bridges the AppKit `TextViewController` into document state: text changes,
 /// cursor position (status bar) and scroll position (sync scroll).
 final class EditorBridge: TextViewCoordinator, @unchecked Sendable {
-    private weak var workspace: WorkspaceState?
+    private weak var doc: DocumentState?
     private weak var controller: TextViewController?
     private var scrollObserver: NSObjectProtocol?
     /// 最近一次程序化载入的文本。SourceEditor 的 String binding 是单向的
@@ -13,8 +13,8 @@ final class EditorBridge: TextViewCoordinator, @unchecked Sendable {
     /// 该值用于抑制 setText 触发的 textDidChange（避免误标脏/重复编译）。
     private var lastProgrammaticText: String?
 
-    init(workspace: WorkspaceState) {
-        self.workspace = workspace
+    init(doc: DocumentState) {
+        self.doc = doc
     }
 
     /// 程序化载入文本（打开/新建文件时调用），直接更新编辑器视图。
@@ -31,7 +31,7 @@ final class EditorBridge: TextViewCoordinator, @unchecked Sendable {
         Task { @MainActor [weak self] in
             self?.installScrollObserver()
             guard let self else { return }
-            self.workspace?.syncScroll.editor = self
+            self.doc?.syncScroll.editor = self
         }
     }
 
@@ -64,7 +64,7 @@ final class EditorBridge: TextViewCoordinator, @unchecked Sendable {
                 self.lastProgrammaticText = nil
                 if controller.text == loaded { return }
             }
-            self.workspace?.textDidChange()
+            self.doc?.textDidChange()
         }
     }
 
@@ -112,7 +112,7 @@ final class EditorBridge: TextViewCoordinator, @unchecked Sendable {
 
     @MainActor
     private func updateCursor(controller: TextViewController, positions: [CursorPosition]) {
-        guard let workspace, let first = positions.first else { return }
+        guard let doc, let first = positions.first else { return }
         let nsText = controller.text as NSString
         let location = max(0, min(first.range.location, nsText.length))
         var line = 1
@@ -123,8 +123,8 @@ final class EditorBridge: TextViewCoordinator, @unchecked Sendable {
                 lineStart = index + 1
             }
         }
-        workspace.cursorLine = line
-        workspace.cursorColumn = location - lineStart + 1
+        doc.cursorLine = line
+        doc.cursorColumn = location - lineStart + 1
     }
 
     // MARK: - Scrolling
@@ -182,6 +182,6 @@ final class EditorBridge: TextViewCoordinator, @unchecked Sendable {
 
     @MainActor
     private func handleScroll() {
-        workspace?.syncScroll.editorDidScroll(line: topVisibleLine, ratio: scrollRatio)
+        doc?.syncScroll.editorDidScroll(line: topVisibleLine, ratio: scrollRatio)
     }
 }

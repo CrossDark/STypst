@@ -4,21 +4,22 @@ import CodeEditSourceEditor
 import SwiftUI
 
 /// Wraps CodeEditSourceEditor (CodeEditTextView + CodeEditLanguages highlighting).
+/// 每个文档（标签页）一个实例：绑定 ``DocumentState``，状态互不干扰。
 struct EditorView: View {
-    @ObservedObject var workspace: WorkspaceState
+    @ObservedObject var doc: DocumentState
     @State private var editorState = SourceEditorState()
     @State private var bridge: EditorBridge
     /// 编辑器字号（设置页可调，⌘, 打开设置）。
     @AppStorage("editorFontSize") private var editorFontSize = 12.0
 
-    init(workspace: WorkspaceState) {
-        self.workspace = workspace
-        _bridge = State(wrappedValue: EditorBridge(workspace: workspace))
+    init(doc: DocumentState) {
+        self.doc = doc
+        _bridge = State(wrappedValue: EditorBridge(doc: doc))
     }
 
     /// CodeEditLanguages 的 Typst 语法由内置 tree-sitter-typst（vendored）提供。
     private var codeLanguage: CodeLanguage {
-        switch workspace.language {
+        switch doc.language {
         case .markdown: return .markdown
         case .typst: return .typst
         case .plain: return .default
@@ -27,7 +28,7 @@ struct EditorView: View {
 
     var body: some View {
         SourceEditor(
-            $workspace.text,
+            $doc.text,
             language: codeLanguage,
             configuration: SourceEditorConfiguration(
                 appearance: .init(
@@ -40,9 +41,9 @@ struct EditorView: View {
             coordinators: [bridge]
         )
         // SourceEditor 的 String binding 单向（view → binding）：程序化修改
-        // workspace.text 不会更新视图，打开/新建文件时主动把文本灌进编辑器。
-        .onChange(of: workspace.fileURL) { _, _ in
-            bridge.loadText(workspace.text)
+        // doc.text 不会更新视图，打开/新建文件时主动把文本灌进编辑器。
+        .onChange(of: doc.fileURL) { _, _ in
+            bridge.loadText(doc.text)
         }
     }
 

@@ -34,65 +34,105 @@ struct TypstDiagnostic: Identifiable, Equatable {
     var message: String
 }
 
-/// Central workspace/document state, CodeEdit-style single source of truth.
+/// 工作区级状态：打开的文档集合（标签页）、文件夹上下文与各面板开关。
+/// 文档级状态（文本/诊断/光标）在 ``DocumentState`` 中。
 @MainActor
 final class WorkspaceState: ObservableObject {
-    // Document
-    @Published var text: String = ""
-    /// Debounced copy of `text` that drives the previews (~250 ms after typing stops).
-    @Published var previewText: String = ""
-    @Published var fileURL: URL?
-    @Published var folderURL: URL?
-    @Published var language: FileLanguage = .typst
-    @Published var isDirty = false
+    // 标签页
+    @Published var documents: [DocumentState] = []
+    @Published var selectedDocumentID: DocumentState.ID?
 
-    // Status bar
-    @Published var cursorLine = 1
-    @Published var cursorColumn = 1
-    @Published var diagnostics: [TypstDiagnostic] = []
+    // 文件夹模式
+    @Published var folderURL: URL?
 
     // Panels
     @Published var showNavigator = true
     @Published var showGitPanel = true
     @Published var showPreview = true
 
-    let syncScroll = SyncScrollCoordinator()
+    /// 同步滚动开关（应用到所有文档；新建文档继承当前值）。
+    var syncScrollEnabled = true {
+        didSet { documents.forEach { $0.syncScroll.isEnabled = syncScrollEnabled } }
+    }
+
     let git = GitService()
     let fileTree = FileTreeModel()
 
     /// Single-file mode hides navigator/git panels entirely.
     var isSingleFileMode: Bool { folderURL == nil }
 
-    var errorCount: Int { diagnostics.filter { $0.severity == "error" }.count }
+    /// 当前选中的文档（不变式：documents 永不为空）。
+    var currentDocument: DocumentState {
+        if let selected = documents.first(where: { $0.id == selectedDocumentID }) {
+            return selected
+        }
+        return documents[0]
+    }
 
-    private var debounceTask: Task<Void, Never>?
+    init() {
+        newFile()
+    }
 
-    // MARK: - Text updates
+    // MARK: - 标签页管理
 
-    /// Called by the editor bridge whenever the text changes.
-    func textDidChange() {
-        isDirty = true
-        // 编译延迟可在设置页调整（未设置时默认 250ms）。
-        let stored = UserDefaults.standard.double(forKey: "compileDebounceMs")
-        let debounceMs = stored > 0 ? Int(stored) : 250
-        debounceTask?.cancel()
-        debounceTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(debounceMs))
-            guard !Task.isCancelled, let self else { return }
-            self.previewText = self.text
+    /// 新建未命名文档并选中。
+    func newFile() {
+        let doc = DocumentState()
+        doc.syncScroll.isEnabled = syncScrollEnabled
+        documents.append(doc)
+        selectedDocumentID = doc.id
+    }
+
+    /// 打开文件为新标签页；已打开则切换选中。
+    func open(url: URL) {
+        if let existing = documents.first(where: { $0.fileURL == url }) {
+            selectedDocumentID = existing.id
+            return
+        }
+        do {
+            let doc = try DocumentState(contentsOf: url)
+            doc.syncScroll.isEnabled = syncScrollEnabled
+            documents.append(doc)
+            selectedDocumentID = doc.id
+        } catch {
+            let alert = NSAlert(error: error)
+            alert.runModal()
         }
     }
 
-    // MARK: - File commands
-
-    func newFile() {
-        text = ""
-        previewText = ""
-        fileURL = nil
-        language = .typst
-        diagnostics = []
-        isDirty = false
+    /// 关闭标签页；有未存储更改时先确认。
+    func close(_ doc: DocumentState) {
+        guard let index = documents.firstIndex(where: { $0.id == doc.id }) else { return }
+        if doc.isDirty, !confirmClose(doc) { return }
+        documents.remove(at: index)
+        if documents.isEmpty {
+            newFile()
+            return
+        }
+        if selectedDocumentID == doc.id {
+            selectedDocumentID = documents[min(index, documents.count - 1)].id
+        }
     }
+
+    /// 关闭确认：存储 / 不存储 / 取消。返回 true 表示可以关闭。
+    private func confirmClose(_ doc: DocumentState) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "是否存储对“\(doc.displayName)”的更改？"
+        alert.informativeText = "关闭标签页后，未存储的更改将丢失。"
+        alert.addButton(withTitle: "存储")
+        alert.addButton(withTitle: "不存储")
+        alert.addButton(withTitle: "取消")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            return doc.save()
+        case .alertSecondButtonReturn:
+            return true
+        default:
+            return false
+        }
+    }
+
+    // MARK: - 面板命令
 
     func openFilePanel() {
         let panel = NSOpenPanel()
@@ -117,43 +157,7 @@ final class WorkspaceState: ObservableObject {
         git.setFolder(url)
     }
 
-    /// Opens a file, keeping the current folder context (used by the navigator).
-    func open(url: URL) {
-        do {
-            let content = try String(contentsOf: url, encoding: .utf8)
-            text = content
-            previewText = content
-            fileURL = url
-            language = FileLanguage(url: url)
-            diagnostics = []
-            isDirty = false
-        } catch {
-            let alert = NSAlert(error: error)
-            alert.runModal()
-        }
-    }
-
     func saveFile() {
-        if let url = fileURL {
-            write(to: url)
-            return
-        }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.plainText]
-        panel.nameFieldStringValue = language == .markdown ? "untitled.md" : "untitled.typ"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        fileURL = url
-        language = FileLanguage(url: url)
-        write(to: url)
-    }
-
-    private func write(to url: URL) {
-        do {
-            try text.write(to: url, atomically: true, encoding: .utf8)
-            isDirty = false
-        } catch {
-            let alert = NSAlert(error: error)
-            alert.runModal()
-        }
+        currentDocument.save()
     }
 }
