@@ -48,9 +48,6 @@ enum ScreenshotCapture {
 
         for appearance in appearances {
             setAppearance(dark: appearance.dark)
-            // 关键：同时设 NSApp.appearance，否则 NSColor 的 dynamic provider
-            // 在 offscreen 渲染时可能拿到错误的 appearance
-            NSApp.appearance = NSAppearance(named: appearance.dark ? .darkAqua : .aqua)
             try? await Task.sleep(for: .milliseconds(800))
             for theme in themes {
                 themeManager.themeID = theme.id
@@ -63,7 +60,6 @@ enum ScreenshotCapture {
 
         // 欢迎页
         setAppearance(dark: false)
-        NSApp.appearance = NSAppearance(named: .aqua)
         themeManager.themeID = .californiaCoast
         // 关闭示例文档，触发欢迎页
         for doc in workspace.documents {
