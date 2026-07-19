@@ -19,7 +19,7 @@ final class EditorBridge: TextViewCoordinator, @unchecked Sendable {
 
     /// 程序化载入文本（打开/新建文件时调用），直接更新编辑器视图。
     ///
-    /// **必须**在 `setText` 之后**强制触发高亮**。原因：
+    /// **必须**在 `setText` 之后**强制触发高亮**。原因（v1，已被下方 v2 取代）：
     /// `TextView.setText` 会替换 NSTextStorage 但不会触发 `didProcessEditing`，
     /// 而 `setUpHighlighter` 在 `loadView` 期间设置的高亮器是全新的（validSet=空）。
     /// 后续 `visibleTextChanged` 因 contentSize 边界变化也会触发，但高亮
@@ -27,19 +27,47 @@ final class EditorBridge: TextViewCoordinator, @unchecked Sendable {
     /// 首次 layout 之前 visibleSet 可能还没扩展到整个文档 — 结果是
     /// 整个文件打开后**无任何高亮**，直到用户敲键盘产生第一次 edit。
     ///
-    /// 用 `controller.language = controller.language` 触发 `didSet`：
-    /// - Swift didSet 不跳过相等赋值
-    /// - `TextViewController.language` didSet 调用 `highlighter?.setLanguage`
-    /// - `setLanguage` 重新跑所有高亮 query
+    /// v2 根因 + 修法：
+    /// 1. `textView.setText` 替换 NSTextStorage，但 highlighter 还是
+    ///    旧 NSTextStorage 的 storage delegate — 替换后高亮器收不到
+    ///    `didProcessEditing` 事件，整个文档对它来说"无变化"，永远不刷新。
+    /// 2. `controller.language = controller.language` 触发 didSet →
+    ///    `highlighter.setLanguage`，会把所有 attribute 重置为默认色 +
+    ///    调 `provider.setUp` 重新初始化 TreeSitterClient + `invalidate`
+    ///    → `getNextRange` 用 `documentSet.intersection(visibleSet)`，
+    ///    `visibleSet` 是 `lazy var`，首次访问时若视图还没 layout
+    ///    （visibleTextRange 为空），整个 documentSet 会被交集砍光，
+    ///    返回 nil，**没有任何高亮区间被排队**。
+    /// 3. 后面 `visibleTextChanged` 因 bounds 变化会再触发
+    ///    `visibleSetDidUpdate` → `highlightInvalidRanges`，但此时
+    ///    TreeSitterClient 已经被 reset 回初始状态、需要重新 parse，
+    ///    整条链路有可能在 `executor` 队列里被 `cancelAll(below: .reset)`
+    ///    取消或赶不上当前 layout pass，最终 UI 上看到的还是无高亮。
+    ///
+    /// 修法：直接调 `controller.setText(text)`（不是 `textView.setText`），
+    /// 它会同时做 `textView.setText` + `setUpHighlighter()` —— 后者会把旧
+    /// highlighter 从 storage delegate 摘掉、装上一个全新的 highlighter
+    /// 绑到当前 NSTextStorage 上。然后在下一个 runloop 显式 invalidate
+    /// 一次（layout 已有时间发生，visibleSet 已被 visibleTextChanged 填好），
+    /// 这时 `getNextRange` 才会拿到合法区间、排队 query。
     @MainActor
     func loadText(_ text: String) {
-        guard let controller, let textView = controller.textView else { return }
+        guard let controller else { return }
         lastProgrammaticText = text
-        textView.setText(text)
-        // 强制高亮：触发 language 的 didSet（即使赋值相同）
-        let lang = controller.language
-        controller.language = lang
-        NSLog("[STypst][EditorBridge] loadText: forced language re-set to \(lang) (\(text.count) chars)")
+        // controller.setText = textView.setText + setUpHighlighter()，
+        // 比手动调 textView.setText 后再触发 language didSet 更彻底：
+        // 高亮器会和当前 NSTextStorage 重新建立 delegate 关系。
+        controller.setText(text)
+        NSLog("[STypst][EditorBridge] loadText: \(text.count) chars; lang=\(controller.language)")
+        // 下个 runloop 显式 invalidate 一次。等 layout 把 visibleSet 填好，
+        // 再让高亮器走 documentSet ∩ visibleSet 路径，把整篇文档都高亮。
+        DispatchQueue.main.async { [weak controller] in
+            guard let controller else { return }
+            // 触发 language didSet → highlighter.setLanguage → provider.setUp + invalidate
+            let lang = controller.language
+            controller.language = lang
+            NSLog("[STypst][EditorBridge] loadText: post-layout re-highlight, lang=\(lang)")
+        }
     }
 
     /// Called once when the editor controller is created (on the main thread).
