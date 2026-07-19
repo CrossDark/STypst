@@ -1,9 +1,9 @@
 import SwiftUI
 import WebKit
 
-/// WKWebView-based Typst preview backed by the native Rust typst engine (TypstCore).
+/// WKWebView-based Typst preview backed by the local `typst` CLI.
 ///
-/// Flow: debounced source text → `TypstCore.compileHTML` on a background queue →
+/// Flow: debounced source text → `TypstCompiler.compile` on a background queue →
 /// inject app CSS/scroll-sync JS → `loadHTMLString` on the main thread.
 ///
 /// 行级同步滚动：Swift 侧提取源码中的标题行（`= 标题`），注入页面后由 JS
@@ -73,10 +73,8 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
         generation += 1
         let gen = generation
         // 编译根目录：文件夹模式用工作区根，单文件模式用文件所在目录。
-        // 传入后 #import / 图片等相对路径资源从磁盘读取（沙箱限制在根目录内）。
+        // 传入后 #import / 图片等相对路径资源从磁盘读取。
         let root = workspace?.folderURL?.path ?? doc?.fileURL?.deletingLastPathComponent().path
-        // 被编辑文件的真实路径：相对 import（含 ../）按文件真实所在目录解析。
-        let main = doc?.fileURL?.path
         // @preview 包缓存目录（首次引用时由 PackageService 下载补齐）。
         let packagesDir = PackageService.cacheRoot.path
 
@@ -84,7 +82,7 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
             // 编译前确保源码引用的 @preview 包已缓存（首次触发下载）。
             let refs = PackageService.referencedPackages(in: text)
             let failures = await PackageService.ensureCached(packages: refs)
-            var result = await TypstCompiler.compile(text, root: root, main: main, packages: packagesDir)
+            var result = await TypstCompiler.compile(text, root: root, packages: packagesDir)
             for (ref, error) in failures {
                 result.diagnostics.append(TypstDiagnostic(
                     line: 0, column: 0, severity: "error",
@@ -118,7 +116,7 @@ final class TypstPreviewBridge: NSObject, WKScriptMessageHandler, @unchecked Sen
     }
 
     @MainActor
-    private func apply(result: TypstCore.CompileResult) {
+    private func apply(result: CompileResult) {
         guard let doc, let webView else { return }
         doc.diagnostics = result.diagnostics
         let page: String

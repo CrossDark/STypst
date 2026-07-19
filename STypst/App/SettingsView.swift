@@ -96,19 +96,6 @@ struct SettingsView: View {
 
             // MARK: - Typst 引擎
             Section("Typst 引擎") {
-                Picker("后端", selection: Binding(
-                    get: {
-                        let raw = UserDefaults.standard.string(forKey: "typstBackend") ?? TypstCompiler.Mode.auto.rawValue
-                        return TypstCompiler.Mode(rawValue: raw) ?? .auto
-                    },
-                    set: { TypstCompiler.setMode($0) }
-                )) {
-                    Text("自动（推荐）").tag(TypstCompiler.Mode.auto)
-                    Text("Embedded（app 内嵌）").tag(TypstCompiler.Mode.embedded)
-                    Text("Local（系统 typst CLI）").tag(TypstCompiler.Mode.local)
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
                 if TypstCompiler.localAvailable {
                     Label {
                         Text("已检测：\(TypstCompiler.localPath ?? "?") (v\(TypstCompiler.localVersion ?? "?"))")

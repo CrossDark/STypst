@@ -1,37 +1,27 @@
 import Foundation
 
-/// 编译后端：embedded (Rust staticlib) vs local (系统 `typst` CLI)。
+/// 编译结果，供 preview 桥消费。
+struct CompileResult {
+    /// 完整 HTML 文档，编译失败时为 nil。
+    var html: String?
+    var diagnostics: [TypstDiagnostic]
+}
+
+/// 本地 typst CLI 编译器。
 ///
-/// 选择策略：
-/// - 启动时调 ``detect()`` 找 PATH 上的 typst
-/// - 设置里可手动覆盖（默认 auto：有本地就用本地，没本地就用 embedded）
-/// - `current` 是实际跑的 backend，preview 桥只调 ``compile(...)``，不关心是哪个
+/// 启动时探测系统 PATH 上的 `typst` 二进制；编译时通过 stdin/stdout
+/// 管道与 typst 进程通信，零文件 I/O。
 @MainActor
 enum TypstCompiler {
-    enum Backend: Equatable {
-        case embedded
-        case local(path: String, version: String)
-    }
-
-    enum Mode: String, CaseIterable, Codable {
-        case auto       // 有 local 用 local，没则 embedded
-        case embedded   // 强制 embedded
-        case local      // 强制 local（找不到时报错）
-    }
-
-    /// 当前 backend（可能是设置指定，也可能是 auto + 探测结果）
-    private(set) static var current: Backend = .embedded
-
-    /// 本地 typst 是否在 PATH 上（探测结果）
+    /// 本地 typst 是否可用。
     static var localAvailable: Bool = false
-    /// 本地 typst 路径（探测结果，用于设置页展示）
+    /// 本地 typst 路径（探测结果，用于设置页展示）。
     static var localPath: String? = nil
-    /// 本地 typst 版本
+    /// 本地 typst 版本。
     static var localVersion: String? = nil
 
-    /// 启动时调一次。读 UserDefaults 拿到 mode，再探测 PATH。
+    /// 启动时调一次，探测系统上的 typst。
     static func detect() {
-        // 探测本地 typst
         let detected = detectLocalTypst()
         if let (path, ver) = detected {
             localAvailable = true
@@ -41,23 +31,6 @@ enum TypstCompiler {
             localAvailable = false
             localPath = nil
             localVersion = nil
-        }
-
-        // 根据 mode 决定 current
-        let modeRaw = UserDefaults.standard.string(forKey: "typstBackend") ?? Mode.auto.rawValue
-        let mode = Mode(rawValue: modeRaw) ?? .auto
-        switch mode {
-        case .auto:
-            current = detected.map { .local(path: $0.0, version: $0.1) } ?? .embedded
-        case .embedded:
-            current = .embedded
-        case .local:
-            if let (path, ver) = detected {
-                current = .local(path: path, version: ver)
-            } else {
-                // 用户强制 local 但找不到 —— 仍跑 embedded，但 lastError 让 UI 提示
-                current = .embedded
-            }
         }
     }
 
@@ -70,13 +43,11 @@ enum TypstCompiler {
             "\(NSHomeDirectory())/.cargo/bin/typst",
             "\(NSHomeDirectory())/.local/bin/typst",
         ]
-        // 加 PATH 里的 typst（用 /usr/bin/which 走 shell）
         if let pathViaWhich = whichTypst() {
             return (pathViaWhich, "0.0.0")
         }
         for c in candidates {
             if FileManager.default.isExecutableFile(atPath: c) {
-                // 验证 + 拿版本
                 if let ver = runVersion(at: c) {
                     return (c, ver)
                 }
@@ -92,11 +63,7 @@ enum TypstCompiler {
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = Pipe()
-        do {
-            try process.run()
-        } catch {
-            return nil
-        }
+        do { try process.run() } catch { return nil }
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { return nil }
         let out = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
@@ -120,33 +87,29 @@ enum TypstCompiler {
         return nil
     }
 
-    /// 外部切换 mode 后重新选择 backend。
-    static func setMode(_ mode: Mode) {
-        UserDefaults.standard.set(mode.rawValue, forKey: "typstBackend")
-        detect()
-    }
+    // MARK: - 编译入口
 
-    // MARK: - 编译入口（preview 桥调这个，不关心 backend）
-
-    /// 调当前 backend 编译。返回结果与原 ``TypstCore.compileHTML`` 一致。
-    static func compile(
+    /// 编译 Typst 源码为 HTML。
+    ///
+    /// 标记为 `nonisolated` 避免阻塞主线程；内部通过 stdin/stdout 管道与
+    /// typst 进程通信，`waitUntilExit` 在 `DispatchQueue.global` 上执行。
+    ///
+    /// - Parameter root: 项目根目录（用于解析 `#import`、`#image` 等相对路径）。
+    /// - Parameter packages: Typst 包缓存目录（`@preview` 包导入）。
+    nonisolated static func compile(
         _ source: String,
         root: String? = nil,
-        main: String? = nil,
         packages: String? = nil
-    ) async -> TypstCore.CompileResult {
-        switch current {
-        case .embedded:
-            return TypstCore.compileHTML(source, root: root, main: main, packages: packages)
-        case .local(let path, _):
-            // 复用 LocalTypstEngine；engine 内部维护 temp dir
-            if let engine = LocalTypstEngine(binaryURL: URL(fileURLWithPath: path)) {
-                return await engine.compile(
-                    source: source, root: root, main: main, packages: packages
-                )
-            }
-            // 引擎初始化失败，回退 embedded
-            return await TypstCore.compileHTML(source, root: root, main: main, packages: packages)
+    ) async -> CompileResult {
+        let (available, _) = await MainActor.run(body: { (localAvailable, localPath) })
+        guard available else {
+            return CompileResult(
+                html: nil,
+                diagnostics: [TypstDiagnostic(line: 0, column: 0, severity: "error",
+                                              message: "未检测到本地 typst（brew install typst）")]
+            )
         }
+        let engine = await MainActor.run(body: { LocalTypstEngine.shared })
+        return await engine.compile(source: source, root: root, packages: packages)
     }
 }

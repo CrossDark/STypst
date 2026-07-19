@@ -17,7 +17,7 @@
 		182D451A92441FF7DB4650A3 /* MarkdownRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B1C94D72A52F78D9270A157 /* MarkdownRenderer.swift */; };
 		1F2B1B5D54C730A73258169F /* TypstCompiler.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD7BFC62B80D502ADB17ECDA /* TypstCompiler.swift */; };
 		26FAAB1233695E1D7704AA07 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66B9658905229B0DA5AFDC03 /* AppTheme.swift */; };
-		27C76069D93A73D1BF42AC62 /* TypstCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76B96D437D9AF99751A28AEB /* TypstCore.swift */; };
+		
 		3BEB8266188E6DBCD89D38D8 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9CDFE7CFA7EEF0784BC55BF /* MainWindowView.swift */; };
 		3CF9F641F0FBF9FFDD80C496 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C7A059D838A72387C07464E /* WelcomeView.swift */; };
 		3CFC07DE674C3034416C14B3 /* StatusBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8191477F7956E82302B39B35 /* StatusBarView.swift */; };
@@ -49,7 +49,7 @@
 
 /* Begin PBXFileReference section */
 		031D27376730913B74FC70E1 /* PackageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackageService.swift; sourceTree = "<group>"; };
-		062890A30D51AF3F3F77A476 /* TypstCoreBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TypstCoreBridge.h; sourceTree = "<group>"; };
+		
 		0CDBCD197E8DDC6F14B7D567 /* STypstApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = STypstApp.swift; sourceTree = "<group>"; };
 		13B4A124E5168B32263B8072 /* RecentFilesService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentFilesService.swift; sourceTree = "<group>"; };
 		298900421D4C61619F2B175D /* NavigatorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigatorView.swift; sourceTree = "<group>"; };
@@ -64,7 +64,7 @@
 		6DBEF3829AA9D5112BAF5172 /* CompletionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompletionEngine.swift; sourceTree = "<group>"; };
 		6E0062A9D79DD054B86B7BB1 /* ScreenshotCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotCapture.swift; sourceTree = "<group>"; };
 		7081D5B416337F723D6A6ED3 /* CompletionPopupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompletionPopupView.swift; sourceTree = "<group>"; };
-		76B96D437D9AF99751A28AEB /* TypstCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypstCore.swift; sourceTree = "<group>"; };
+		
 		78E6B30140121E77B856FCA8 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		7B1C94D72A52F78D9270A157 /* MarkdownRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownRenderer.swift; sourceTree = "<group>"; };
 		8191477F7956E82302B39B35 /* StatusBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarView.swift; sourceTree = "<group>"; };
@@ -132,8 +132,6 @@
 				964917942801EE0A3CF83BC7 /* LocalTypstEngine.swift */,
 				031D27376730913B74FC70E1 /* PackageService.swift */,
 				DD7BFC62B80D502ADB17ECDA /* TypstCompiler.swift */,
-				76B96D437D9AF99751A28AEB /* TypstCore.swift */,
-				062890A30D51AF3F3F77A476 /* TypstCoreBridge.h */,
 			);
 			path = TypstCore;
 			sourceTree = "<group>";
@@ -381,7 +379,7 @@
 				55DE427B29B669D846B9708B /* Theme.swift in Sources */,
 				71C46954A3762EBA80398DA4 /* ThemeManager.swift in Sources */,
 				1F2B1B5D54C730A73258169F /* TypstCompiler.swift in Sources */,
-				27C76069D93A73D1BF42AC62 /* TypstCore.swift in Sources */,
+				
 				BF28AF7536B7C61F9C5B5209 /* TypstPreviewView.swift in Sources */,
 				3CF9F641F0FBF9FFDD80C496 /* WelcomeView.swift in Sources */,
 				45AE3C104802036F23A66857 /* WorkspaceState.swift in Sources */,
@@ -472,13 +470,10 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				LIBRARY_SEARCH_PATHS = "$(inherited) $(SRCROOT)/TypstCore/lib";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				OTHER_LDFLAGS = "$(inherited) -ltypst_core";
 				PRODUCT_BUNDLE_IDENTIFIER = com.stypst.app;
 				PRODUCT_NAME = STypst;
 				SDKROOT = macosx;
-				SWIFT_OBJC_BRIDGING_HEADER = STypst/TypstCore/TypstCoreBridge.h;
 				SWIFT_VERSION = 6.0;
 			};
 			name = Debug;
@@ -560,13 +555,10 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				LIBRARY_SEARCH_PATHS = "$(inherited) $(SRCROOT)/TypstCore/lib";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				OTHER_LDFLAGS = "$(inherited) -ltypst_core";
 				PRODUCT_BUNDLE_IDENTIFIER = com.stypst.app;
 				PRODUCT_NAME = STypst;
 				SDKROOT = macosx;
-				SWIFT_OBJC_BRIDGING_HEADER = STypst/TypstCore/TypstCoreBridge.h;
 				SWIFT_VERSION = 6.0;
 			};
 			name = Release;
