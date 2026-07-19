@@ -270,7 +270,7 @@ private struct CloneRepoSheet: View {
         await workspace.git.clone(url: url, into: directoryName, parent: parent)
         isCloning = false
         if workspace.git.lastError == nil {
-            workspace.folderURL = fullURL
+            workspace.setMode(.folder(fullURL))
             workspace.fileTree.load(root: fullURL)
             workspace.git.setFolder(fullURL)
             workspace.recents.add(url: fullURL, kind: .folder)

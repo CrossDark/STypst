@@ -6,7 +6,7 @@ import Foundation
 /// 持久化用 JSON 编码存 UserDefaults（`recentFiles`），不存 bookmark——
 /// 路径可能在沙盒外或被删；UI 上用 ``exists`` 标灰。
 struct RecentItem: Identifiable, Codable, Equatable {
-    enum Kind: String, Codable { case file, folder }
+    enum Kind: String, Codable { case file, folder, database }
 
     let url: URL
     let displayName: String

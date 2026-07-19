@@ -273,11 +273,12 @@
 			mainGroup = AB37728C246659038FA491EC;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				4B5F762DEEA8EB5EB0501E61 /* XCRemoteSwiftPackageReference "CodeEditLanguages" */,
-				188B492BE3F46DE7164F59DE /* XCRemoteSwiftPackageReference "CodeEditSourceEditor" */,
-				697B2FADD73800506F28DE31 /* XCRemoteSwiftPackageReference "CodeEditTextView" */,
-				C51AC94AE0AD0B5719737C6B /* XCRemoteSwiftPackageReference "swift-markdown" */,
-			);
+			4B5F762DEEA8EB5EB0501E61 /* XCLocalSwiftPackageReference "CodeEditLanguages" */,
+			188B492BE3F46DE7164F59DE /* XCLocalSwiftPackageReference "CodeEditSourceEditor" */,
+			697B2FADD73800506F28DE31 /* XCLocalSwiftPackageReference "CodeEditTextView" */,
+			C51AC94AE0AD0B5719737C6B /* XCLocalSwiftPackageReference "swift-markdown" */,
+			719F76F8AE3C8FB8C2E89DC2 /* XCLocalSwiftPackageReference "GRDB" */,
+		);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 31D20FFBFB0F048778475403 /* Products */;
 			projectDirPath = "";
@@ -588,60 +589,48 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		188B492BE3F46DE7164F59DE /* XCRemoteSwiftPackageReference "CodeEditSourceEditor" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/CodeEditApp/CodeEditSourceEditor";
-			requirement = {
-				branch = main;
-				kind = branch;
-			};
+/* Begin XCLocalSwiftPackageReference section */
+		188B492BE3F46DE7164F59DE /* XCLocalSwiftPackageReference "CodeEditSourceEditor" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "Vendor/CodeEditSourceEditor";
 		};
-		4B5F762DEEA8EB5EB0501E61 /* XCRemoteSwiftPackageReference "CodeEditLanguages" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/CodeEditApp/CodeEditLanguages";
-			requirement = {
-				kind = exactVersion;
-				version = 0.1.20;
-			};
+		4B5F762DEEA8EB5EB0501E61 /* XCLocalSwiftPackageReference "CodeEditLanguages" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "Vendor/CodeEditLanguages";
 		};
-		697B2FADD73800506F28DE31 /* XCRemoteSwiftPackageReference "CodeEditTextView" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/CodeEditApp/CodeEditTextView";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 0.12.1;
-			};
+		697B2FADD73800506F28DE31 /* XCLocalSwiftPackageReference "CodeEditTextView" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "Vendor/CodeEditTextView";
 		};
-		C51AC94AE0AD0B5719737C6B /* XCRemoteSwiftPackageReference "swift-markdown" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/apple/swift-markdown";
-			requirement = {
-				branch = main;
-				kind = branch;
-			};
+		C51AC94AE0AD0B5719737C6B /* XCLocalSwiftPackageReference "swift-markdown" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "Vendor/swift-markdown";
 		};
-/* End XCRemoteSwiftPackageReference section */
+		719F76F8AE3C8FB8C2E89DC2 /* XCLocalSwiftPackageReference "GRDB" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "Vendor/GRDB";
+		};
+/* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		2D51C780292B931BB6230BAE /* CodeEditTextView */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 697B2FADD73800506F28DE31 /* XCRemoteSwiftPackageReference "CodeEditTextView" */;
+			package = 697B2FADD73800506F28DE31 /* XCLocalSwiftPackageReference "CodeEditTextView" */;
 			productName = CodeEditTextView;
 		};
 		79B2B15E915A465F690F720D /* Markdown */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = C51AC94AE0AD0B5719737C6B /* XCRemoteSwiftPackageReference "swift-markdown" */;
+			package = C51AC94AE0AD0B5719737C6B /* XCLocalSwiftPackageReference "swift-markdown" */;
 			productName = Markdown;
 		};
 		B682B12C94AC3E7C4125B687 /* CodeEditLanguages */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 4B5F762DEEA8EB5EB0501E61 /* XCRemoteSwiftPackageReference "CodeEditLanguages" */;
+			package = 4B5F762DEEA8EB5EB0501E61 /* XCLocalSwiftPackageReference "CodeEditLanguages" */;
 			productName = CodeEditLanguages;
 		};
 		CDCB64DA4787001EDA4D22B3 /* CodeEditSourceEditor */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 188B492BE3F46DE7164F59DE /* XCRemoteSwiftPackageReference "CodeEditSourceEditor" */;
+			package = 188B492BE3F46DE7164F59DE /* XCLocalSwiftPackageReference "CodeEditSourceEditor" */;
 			productName = CodeEditSourceEditor;
 		};
 /* End XCSwiftPackageProductDependency section */
