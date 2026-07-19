@@ -70,7 +70,7 @@ final class MarkdownPreviewBridge: NSObject, @unchecked Sendable {
         }
     }
 
-    func installScrollObserver() {
+    @MainActor func installScrollObserver() {
         guard let clipView = scrollView?.contentView else { return }
         clipView.postsBoundsChangedNotifications = true
         scrollObserver = NotificationCenter.default.addObserver(
