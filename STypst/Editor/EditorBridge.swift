@@ -19,55 +19,48 @@ final class EditorBridge: TextViewCoordinator, @unchecked Sendable {
 
     /// 程序化载入文本（打开/新建文件时调用），直接更新编辑器视图。
     ///
-    /// **必须**在 `setText` 之后**强制触发高亮**。原因（v1，已被下方 v2 取代）：
-    /// `TextView.setText` 会替换 NSTextStorage 但不会触发 `didProcessEditing`，
-    /// 而 `setUpHighlighter` 在 `loadView` 期间设置的高亮器是全新的（validSet=空）。
-    /// 后续 `visibleTextChanged` 因 contentSize 边界变化也会触发，但高亮
-    /// provider 的 `getNextRange` 用 `documentSet.intersection(visibleSet)`，
-    /// 首次 layout 之前 visibleSet 可能还没扩展到整个文档 — 结果是
-    /// 整个文件打开后**无任何高亮**，直到用户敲键盘产生第一次 edit。
+    /// v1（ba8f191）: textView.setText + controller.language = controller.language
+    /// v2（fabdc86）: controller.setText + 下一个 runloop 再 trigger
+    /// v3（本版）: controller.setText + 立即 layoutManager.layoutLines() 同步
     ///
-    /// v2 根因 + 修法：
-    /// 1. `textView.setText` 替换 NSTextStorage，但 highlighter 还是
-    ///    旧 NSTextStorage 的 storage delegate — 替换后高亮器收不到
-    ///    `didProcessEditing` 事件，整个文档对它来说"无变化"，永远不刷新。
-    /// 2. `controller.language = controller.language` 触发 didSet →
-    ///    `highlighter.setLanguage`，会把所有 attribute 重置为默认色 +
-    ///    调 `provider.setUp` 重新初始化 TreeSitterClient + `invalidate`
-    ///    → `getNextRange` 用 `documentSet.intersection(visibleSet)`，
-    ///    `visibleSet` 是 `lazy var`，首次访问时若视图还没 layout
-    ///    （visibleTextRange 为空），整个 documentSet 会被交集砍光，
-    ///    返回 nil，**没有任何高亮区间被排队**。
-    /// 3. 后面 `visibleTextChanged` 因 bounds 变化会再触发
-    ///    `visibleSetDidUpdate` → `highlightInvalidRanges`，但此时
-    ///    TreeSitterClient 已经被 reset 回初始状态、需要重新 parse，
-    ///    整条链路有可能在 `executor` 队列里被 `cancelAll(below: .reset)`
-    ///    取消或赶不上当前 layout pass，最终 UI 上看到的还是无高亮。
+    /// v3 根因（v2 还是漏了一步）:
+    ///   controller.setText 内部:
+    ///     1. textView.setText → setTextStorage → layoutManager.reset()（lineStorage 清空）
+    ///     2. setUpHighlighter → 全新 Highlighter → 全新 VisibleRangeProvider，
+    ///        visibleSet 是 lazy var（首次访问时算）
+    ///   然后 setLanguage 触发 getNextRange，**第一次**访问 visibleSet，
+    ///   触发 textView.visibleTextRange:
+    ///     - layoutManager.estimatedHeight() 在 reset 之后返回 0
+    ///     - textLineForPosition(0) 调用 lineStorage.getLine(atPosition: 0)
+    ///       —— lineStorage 是空的 → 返回 nil
+    ///     - visibleTextRange 返回 nil
+    ///   → visibleSet = IndexSet()（空）
+    ///   → getNextRange: documentSet ∩ 空集 = 空 → 返回 nil
+    ///   → 没排任何 query，整篇文档全是默认色
     ///
-    /// 修法：直接调 `controller.setText(text)`（不是 `textView.setText`），
-    /// 它会同时做 `textView.setText` + `setUpHighlighter()` —— 后者会把旧
-    /// highlighter 从 storage delegate 摘掉、装上一个全新的 highlighter
-    /// 绑到当前 NSTextStorage 上。然后在下一个 runloop 显式 invalidate
-    /// 一次（layout 已有时间发生，visibleSet 已被 visibleTextChanged 填好），
-    /// 这时 `getNextRange` 才会拿到合法区间、排队 query。
+    ///   v2 的 async 二次 trigger 想等 layout pass 完成再算，但 visibleSet 是
+    ///   lazy var，**一旦算过就不再重算**。第一次（在 setLanguage 内部）已经
+    ///   拿空值缓存了，后续 trigger 也救不回来。
+    ///
+    /// 修法 (v3): controller.setText 之后**立即**调 layoutManager.layoutLines()
+    /// 把 lineStorage 填好，再 sync 触发 controller.language = lang。这时
+    /// visibleSet 第一次访问时 lineStorage 已经是新的状态，textLineForPosition
+    /// 拿到合法行，visibleTextRange 返合法范围，getNextRange 拿到 range 排上
+    /// query，setLanguage 的 invalidateLayoutForRect 不会清空 lineStorage
+    /// （只 mark setNeedsLayout），range 仍然有效。
     @MainActor
     func loadText(_ text: String) {
-        guard let controller else { return }
+        guard let controller, let textView = controller.textView else { return }
         lastProgrammaticText = text
-        // controller.setText = textView.setText + setUpHighlighter()，
-        // 比手动调 textView.setText 后再触发 language didSet 更彻底：
-        // 高亮器会和当前 NSTextStorage 重新建立 delegate 关系。
+        // 1. 替换 NSTextStorage + 重新挂 highlighter 到新 storage
         controller.setText(text)
-        NSLog("[STypst][EditorBridge] loadText: \(text.count) chars; lang=\(controller.language)")
-        // 下个 runloop 显式 invalidate 一次。等 layout 把 visibleSet 填好，
-        // 再让高亮器走 documentSet ∩ visibleSet 路径，把整篇文档都高亮。
-        DispatchQueue.main.async { [weak controller] in
-            guard let controller else { return }
-            // 触发 language didSet → highlighter.setLanguage → provider.setUp + invalidate
-            let lang = controller.language
-            controller.language = lang
-            NSLog("[STypst][EditorBridge] loadText: post-layout re-highlight, lang=\(lang)")
-        }
+        // 2. 同步重排 lineStorage,让 visibleSet lazy 第一次访问时拿到合法范围
+        //    （不要等 AppKit draw cycle，那时已经太晚）
+        textView.layoutManager.layoutLines()
+        // 3. 同步触发 highlighter 重跑,这时 visibleSet / lineStorage 都是新的
+        let lang = controller.language
+        controller.language = lang
+        NSLog("[STypst][EditorBridge] loadText: \(text.count) chars; sync post-layout re-highlight")
     }
 
     /// Called once when the editor controller is created (on the main thread).
