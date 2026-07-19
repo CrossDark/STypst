@@ -53,6 +53,9 @@ struct EditorView: View {
         .onChange(of: doc.fileURL) { _, _ in
             bridge.loadText(doc.text)
         }
+        .onAppear {
+            bridge.loadText(doc.text)
+        }
         // language 变化时同步给补全协调器
         .onChange(of: doc.language) { _, newLang in
             completion.fileLanguage = newLang
